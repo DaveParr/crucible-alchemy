@@ -1,0 +1,16 @@
+# Changelog
+
+Every version of the game, newest first, in UTC dates. The game was built in a chat before this repository existed, so the
+history was reconstructed on 2026-12-29 from that chat and the files that survived.
+
+**Code kept** means the files are in the commit tagged with that version. **Notes only** means the code for that version was
+overwritten by later ones and could not be recovered. Its changes are in the next version whose code was kept.
+
+## 0.1.0 - 2026-12-26
+
+*Code kept*
+
+- First playable prototype: deal eight packs, combine them, pick three drones and fight one of three ships.
+- Fire burns the 2 lowest cards, Air rerolls values, Water rerolls effects, Earth raises the maximum by 2.
+- The applied pack is destroyed. Matching cards get +50% value.
+- Fight simulator for balance.

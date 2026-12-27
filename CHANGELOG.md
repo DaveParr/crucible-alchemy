@@ -6,6 +6,13 @@ history was reconstructed on 2026-12-29 from that chat and the files that surviv
 **Code kept** means the files are in the commit tagged with that version. **Notes only** means the code for that version was
 overwritten by later ones and could not be recovered. Its changes are in the next version whose code was kept.
 
+## 0.6 - 2026-12-27
+
+*Notes only*
+
+- A drone needs 10 cards, with no pack minimum. Cards matching its affinity count double.
+- Optional polished enemies, 20% stronger, are now the source of common discoveries.
+
 ## 0.5.1 - 2026-12-27
 
 *Notes only*

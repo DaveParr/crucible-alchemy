@@ -6,6 +6,13 @@ history was reconstructed on 2026-12-29 from that chat and the files that surviv
 **Code kept** means the files are in the commit tagged with that version. **Notes only** means the code for that version was
 overwritten by later ones and could not be recovered. Its changes are in the next version whose code was kept.
 
+## 0.5.1 - 2026-12-27
+
+*Notes only*
+
+- Drones show separate pack and card minimums, and what is missing to fly.
+- Packs show how many cards they hold.
+
 ## 0.5 - 2026-12-27
 
 *Notes only*

@@ -6,6 +6,14 @@ history was reconstructed on 2026-12-29 from that chat and the files that surviv
 **Code kept** means the files are in the commit tagged with that version. **Notes only** means the code for that version was
 overwritten by later ones and could not be recovered. Its changes are in the next version whose code was kept.
 
+## 0.4 - 2026-12-27
+
+*Notes only*
+
+- Improvise fuses two cards in battle when their marks make an alchemical symbol: five marks, five recipes.
+- Reinforce a fusion with a Spare Parts card to keep it. Otherwise both cards are lost.
+- Drones need at least 8 cards. Enemies are 10% tougher.
+
 ## 0.3 - 2026-12-27
 
 *Notes only*

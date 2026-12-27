@@ -6,6 +6,12 @@ history was reconstructed on 2026-12-29 from that chat and the files that surviv
 **Code kept** means the files are in the commit tagged with that version. **Notes only** means the code for that version was
 overwritten by later ones and could not be recovered. Its changes are in the next version whose code was kept.
 
+## First Android app - 2026-12-27
+
+*Notes only*
+
+- Offline Android app for Android 7 and later, with saved progress and back button support.
+
 ## Unnumbered update - 2026-12-27
 
 *Notes only*

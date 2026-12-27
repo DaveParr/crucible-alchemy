@@ -6,6 +6,15 @@ history was reconstructed on 2026-12-29 from that chat and the files that surviv
 **Code kept** means the files are in the commit tagged with that version. **Notes only** means the code for that version was
 overwritten by later ones and could not be recovered. Its changes are in the next version whose code was kept.
 
+## 0.3 - 2026-12-27
+
+*Notes only*
+
+- The game becomes a run of rounds that get harder until you lose.
+- Packs are the only currency: start with 3, win 2 per battle.
+- Burn packs to change another pack, set a drone's affinity (3) or buy a drone (10).
+- Packs load directly into drones, which need fewer as the run goes on.
+
 ## 0.2 - 2026-12-27
 
 *Notes only*

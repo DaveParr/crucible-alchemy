@@ -6,6 +6,15 @@ history was reconstructed on 2026-12-29 from that chat and the files that surviv
 **Code kept** means the files are in the commit tagged with that version. **Notes only** means the code for that version was
 overwritten by later ones and could not be recovered. Its changes are in the next version whose code was kept.
 
+## 0.5 - 2026-12-27
+
+*Notes only*
+
+- Every fourth round is a boss, 30% stronger.
+- The first boss unlocks Improvise and the second gives Field weld.
+- New symbols unlock Jig, Re-etch or Transplant. Everything resets after a run.
+- Enemies grow at half speed after the first boss.
+
 ## 0.4 - 2026-12-27
 
 *Notes only*

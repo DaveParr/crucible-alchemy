@@ -6,6 +6,12 @@ history was reconstructed on 2026-12-29 from that chat and the files that surviv
 **Code kept** means the files are in the commit tagged with that version. **Notes only** means the code for that version was
 overwritten by later ones and could not be recovered. Its changes are in the next version whose code was kept.
 
+## Unnumbered update - 2026-12-27
+
+*Notes only*
+
+- Each pack shows an icon for whether it is in the deck.
+
 ## 0.1.0 - 2026-12-26
 
 *Code kept*

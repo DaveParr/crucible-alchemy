@@ -6,6 +6,13 @@ history was reconstructed on 2026-12-29 from that chat and the files that surviv
 **Code kept** means the files are in the commit tagged with that version. **Notes only** means the code for that version was
 overwritten by later ones and could not be recovered. Its changes are in the next version whose code was kept.
 
+## 0.2 - 2026-12-27
+
+*Notes only*
+
+- The app stays clear of the camera cutout and system bars, for the Pixel 9.
+- Code split into a project with rules, interface, tests, simulator and Android build.
+
 ## First Android app - 2026-12-27
 
 *Notes only*

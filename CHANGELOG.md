@@ -6,6 +6,12 @@ history was reconstructed on 2026-12-29 from that chat and the files that surviv
 **Code kept** means the files are in the commit tagged with that version. **Notes only** means the code for that version was
 overwritten by later ones and could not be recovered. Its changes are in the next version whose code was kept.
 
+## 0.6.1 - 2026-12-28
+
+*Notes only*
+
+- Runs start with one Fire pack and two packs of other, different elements.
+
 ## 0.6 - 2026-12-27
 
 *Notes only*

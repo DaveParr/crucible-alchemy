@@ -1498,3 +1498,307 @@ button.foe {
   flex-shrink: 1;
   min-height: 12px;
 }
+
+.kind {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+.shape {
+  width: 34px;
+  height: 18px;
+  flex: none;
+  fill: currentColor;
+}
+.tile.mini .kind {
+  gap: 2px;
+}
+.tile.mini .shape {
+  width: 28px;
+  height: 15px;
+}
+.pack .top .shape {
+  margin-left: auto;
+}
+.panel p .shape {
+  vertical-align: -3px;
+  margin-right: 4px;
+}
+.shapes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+}
+.shapes span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.tile.held {
+  border-color: #fff;
+  transform: translateY(-8px);
+}
+
+/* ---------- the battle ---------- */
+.battle {
+  height: max(100vh, 560px);
+  height: max(100dvh, 560px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  -webkit-touch-callout: none;
+}
+.scene {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px;
+  padding: 12px max(16px, calc(50% - 380px)) 10px;
+  background: #33263f;
+}
+.scene > * {
+  position: relative;
+  min-height: 0;
+}
+.scene > .ground {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.scene.over {
+  box-shadow: inset 0 0 0 4px var(--go);
+}
+.foerow,
+.ourrow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.who > .n {
+  font-size: 22px;
+  line-height: 1.05;
+}
+.who .intent {
+  align-self: start;
+  background: var(--fire);
+  margin: 2px 0 0;
+  font:
+    700 16px/1.15 'Chakra Petch',
+    sans-serif;
+  text-align: left;
+}
+.who .bar {
+  flex: none;
+  background: var(--deep);
+}
+.who .bar.theirs i {
+  background: var(--fire);
+}
+.who .st {
+  font-weight: 600;
+}
+.art {
+  flex: 1;
+  min-height: 0;
+}
+.art svg,
+.unit svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.wing {
+  display: grid;
+  gap: 4px;
+  min-height: 0;
+  grid-auto-rows: minmax(0, 1fr);
+}
+.wing.n3,
+.wing.n4 {
+  grid-template-columns: 1fr 1fr;
+}
+.wing .unit {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  justify-items: center;
+  gap: 2px;
+  padding: 4px;
+  min-height: 0;
+  background: none;
+  border: 3px solid transparent;
+  border-radius: 12px;
+  color: inherit;
+}
+.wing:not(.n1) .unit.on {
+  border-color: var(--go);
+  background: #241a2e66;
+}
+.wing.n2 .unit {
+  grid-template: minmax(0, 1fr) minmax(0, 1fr) / 1fr auto;
+  align-items: center;
+  column-gap: 8px;
+}
+.wing.n2 .unit svg {
+  grid-row: 1 / 3;
+}
+.wing.n2 .unit .n {
+  align-self: end;
+}
+.wing.n2 .pips {
+  align-self: start;
+}
+.pips {
+  display: flex;
+  gap: 5px;
+}
+.pips i {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 3px solid var(--go);
+}
+.pips i.on {
+  background: var(--go);
+}
+.tray {
+  position: relative;
+  background: var(--mid);
+  border-top: 6px solid #7d6590;
+  padding-bottom: max(6px, env(safe-area-inset-bottom));
+}
+/* Always the same height, so the hand never shifts when the words change */
+.tray .say {
+  height: 66px;
+  overflow: hidden;
+  font-size: 15px;
+}
+.count {
+  text-align: center;
+  font-size: 13px;
+  margin: 5px 0 0;
+  color: var(--soft);
+}
+.fan {
+  --w: min(104px, 24vw);
+  --h: clamp(146px, 21vh, 184px);
+  position: relative;
+  height: calc(var(--h) + 34px);
+  max-width: 760px;
+  margin: auto;
+}
+.fan > * {
+  position: absolute;
+  top: 8px;
+  width: var(--w);
+  height: var(--h);
+  left: calc(50% - var(--w) / 2 + var(--o) * min(var(--w) * 0.94, (100% - 26px - var(--w)) / var(--n)));
+  transform: translateY(var(--y)) rotate(var(--r));
+}
+.gapcard {
+  border: 2px dashed #7d6590;
+  border-radius: 12px;
+}
+.fan .cd,
+.cd.ghost {
+  min-height: 0;
+  text-align: left;
+  border: 3px solid var(--dark);
+  border-radius: 12px;
+  font-size: 13.5px;
+  line-height: 1.2;
+  touch-action: none;
+}
+.fan .cd > *,
+.cd.ghost > * {
+  pointer-events: none;
+}
+.fan .cd .top,
+.cd.ghost .top {
+  padding: 3px 7px;
+  justify-content: flex-start;
+  gap: 6px;
+}
+.fan .cd .top .n,
+.cd.ghost .top .n {
+  margin: 0;
+}
+.fan .cd .top .sym,
+.cd.ghost .top .sym {
+  margin-left: auto;
+}
+.fan .cd.spare .nut {
+  flex: none;
+}
+.fan .cd.spent {
+  filter: brightness(0.6);
+}
+.fan .cd.lift {
+  z-index: 3;
+  transform: translateY(-6px);
+  border-color: #fff;
+}
+.fan .cd.could,
+.fan .cd.onto {
+  border: 4px solid var(--go);
+}
+.fan .cd.onto {
+  z-index: 2;
+}
+.fan .cd.dim {
+  filter: brightness(0.7);
+}
+.fan .cd.over.could {
+  z-index: 4;
+  box-shadow: 0 0 0 4px var(--go);
+}
+.cd.ghost {
+  margin: -140px 0 0 -52px;
+}
+.sides {
+  align-items: center;
+}
+
+.fan .cd.fusion {
+  font-size: 12.5px;
+}
+.fan .cd .top .glyph {
+  width: 20px;
+  height: 20px;
+}
+.tray .foot {
+  max-width: 760px;
+  margin: auto;
+}
+@media (max-width: 380px) {
+  .fan .cd .top {
+    font-size: 19px;
+    gap: 4px;
+    padding-inline: 5px;
+  }
+}
+
+.cells {
+  height: 70px;
+  grid-auto-rows: minmax(0, 1fr);
+}
+.cells i {
+  height: auto;
+}
+.cells.many {
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 3px;
+}
+.cells.many i {
+  border-width: 2px;
+  border-radius: 3px;
+}

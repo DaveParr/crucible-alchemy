@@ -1,6 +1,6 @@
 {
   "name": "garbagetron",
-  "version": "0.9.0",
+  "version": "0.12.0",
   "private": true,
   "description": "Alchemical pack-combining deckbuilder prototype",
   "scripts": {

@@ -1506,6 +1506,310 @@ button.foe {
   flex-shrink: 1;
   min-height: 12px;
 }
+
+.kind {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+.shape {
+  width: 34px;
+  height: 18px;
+  flex: none;
+  fill: currentColor;
+}
+.tile.mini .kind {
+  gap: 2px;
+}
+.tile.mini .shape {
+  width: 28px;
+  height: 15px;
+}
+.pack .top .shape {
+  margin-left: auto;
+}
+.panel p .shape {
+  vertical-align: -3px;
+  margin-right: 4px;
+}
+.shapes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+}
+.shapes span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.tile.held {
+  border-color: #fff;
+  transform: translateY(-8px);
+}
+
+/* ---------- the battle ---------- */
+.battle {
+  height: max(100vh, 560px);
+  height: max(100dvh, 560px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  -webkit-touch-callout: none;
+}
+.scene {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px;
+  padding: 12px max(16px, calc(50% - 380px)) 10px;
+  background: #33263f;
+}
+.scene > * {
+  position: relative;
+  min-height: 0;
+}
+.scene > .ground {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.scene.over {
+  box-shadow: inset 0 0 0 4px var(--go);
+}
+.foerow,
+.ourrow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.who > .n {
+  font-size: 22px;
+  line-height: 1.05;
+}
+.who .intent {
+  align-self: start;
+  background: var(--fire);
+  margin: 2px 0 0;
+  font:
+    700 16px/1.15 'Chakra Petch',
+    sans-serif;
+  text-align: left;
+}
+.who .bar {
+  flex: none;
+  background: var(--deep);
+}
+.who .bar.theirs i {
+  background: var(--fire);
+}
+.who .st {
+  font-weight: 600;
+}
+.art {
+  flex: 1;
+  min-height: 0;
+}
+.art svg,
+.unit svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.wing {
+  display: grid;
+  gap: 4px;
+  min-height: 0;
+  grid-auto-rows: minmax(0, 1fr);
+}
+.wing.n3,
+.wing.n4 {
+  grid-template-columns: 1fr 1fr;
+}
+.wing .unit {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  justify-items: center;
+  gap: 2px;
+  padding: 4px;
+  min-height: 0;
+  background: none;
+  border: 3px solid transparent;
+  border-radius: 12px;
+  color: inherit;
+}
+.wing:not(.n1) .unit.on {
+  border-color: var(--go);
+  background: #241a2e66;
+}
+.wing.n2 .unit {
+  grid-template: minmax(0, 1fr) minmax(0, 1fr) / 1fr auto;
+  align-items: center;
+  column-gap: 8px;
+}
+.wing.n2 .unit svg {
+  grid-row: 1 / 3;
+}
+.wing.n2 .unit .n {
+  align-self: end;
+}
+.wing.n2 .pips {
+  align-self: start;
+}
+.pips {
+  display: flex;
+  gap: 5px;
+}
+.pips i {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 3px solid var(--go);
+}
+.pips i.on {
+  background: var(--go);
+}
+.tray {
+  position: relative;
+  background: var(--mid);
+  border-top: 6px solid #7d6590;
+  padding-bottom: max(6px, env(safe-area-inset-bottom));
+}
+/* Always the same height, so the hand never shifts when the words change */
+.tray .say {
+  height: 66px;
+  overflow: hidden;
+  font-size: 15px;
+}
+.count {
+  text-align: center;
+  font-size: 13px;
+  margin: 5px 0 0;
+  color: var(--soft);
+}
+.fan {
+  --w: min(104px, 24vw);
+  --h: clamp(146px, 21vh, 184px);
+  position: relative;
+  height: calc(var(--h) + 34px);
+  max-width: 760px;
+  margin: auto;
+}
+.fan > * {
+  position: absolute;
+  top: 8px;
+  width: var(--w);
+  height: var(--h);
+  left: calc(50% - var(--w) / 2 + var(--o) * min(var(--w) * 0.94, (100% - 26px - var(--w)) / var(--n)));
+  transform: translateY(var(--y)) rotate(var(--r));
+}
+.gapcard {
+  border: 2px dashed #7d6590;
+  border-radius: 12px;
+}
+.fan .cd,
+.cd.ghost {
+  min-height: 0;
+  text-align: left;
+  border: 3px solid var(--dark);
+  border-radius: 12px;
+  font-size: 13.5px;
+  line-height: 1.2;
+  touch-action: none;
+}
+.fan .cd > *,
+.cd.ghost > * {
+  pointer-events: none;
+}
+.fan .cd .top,
+.cd.ghost .top {
+  padding: 3px 7px;
+  justify-content: flex-start;
+  gap: 6px;
+}
+.fan .cd .top .n,
+.cd.ghost .top .n {
+  margin: 0;
+}
+.fan .cd .top .sym,
+.cd.ghost .top .sym {
+  margin-left: auto;
+}
+.fan .cd.spare .nut {
+  flex: none;
+}
+.fan .cd.spent {
+  filter: brightness(0.6);
+}
+.fan .cd.lift {
+  z-index: 3;
+  transform: translateY(-6px);
+  border-color: #fff;
+}
+.fan .cd.could,
+.fan .cd.onto {
+  border: 4px solid var(--go);
+}
+.fan .cd.onto {
+  z-index: 2;
+}
+.fan .cd.dim {
+  filter: brightness(0.7);
+}
+.fan .cd.over.could {
+  z-index: 4;
+  box-shadow: 0 0 0 4px var(--go);
+}
+.cd.ghost {
+  margin: -140px 0 0 -52px;
+}
+.sides {
+  align-items: center;
+}
+
+.fan .cd.fusion {
+  font-size: 12.5px;
+}
+.fan .cd .top .glyph {
+  width: 20px;
+  height: 20px;
+}
+.tray .foot {
+  max-width: 760px;
+  margin: auto;
+}
+@media (max-width: 380px) {
+  .fan .cd .top {
+    font-size: 19px;
+    gap: 4px;
+    padding-inline: 5px;
+  }
+}
+
+.cells {
+  height: 70px;
+  grid-auto-rows: minmax(0, 1fr);
+}
+.cells i {
+  height: auto;
+}
+.cells.many {
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 3px;
+}
+.cells.many i {
+  border-width: 2px;
+  border-radius: 3px;
+}
 </style>
 </head>
 <body>
@@ -1675,7 +1979,8 @@ const DEFAULTS = {
   start: 3, // packs at the start of a run
   reward: 2, // packs per win
   affinity: 3, // packs burned to set a drone's affinity
-  drone: 10, // packs burned to buy a drone
+  drone: 5, // packs burned to build the first extra drone
+  network: 5, // packs added to that for every one built after it, as the command network gets harder to run
   hand: 4, // cards each drone draws per turn
   plays: 2, // cards each drone plays per turn
   match: 50, // affinity bonus, percent
@@ -1848,14 +2153,19 @@ function burnOnDrone(r, id, i) {
   }
   return true;
 }
+const droneCost = r => r.o.drone + r.o.network * (r.drones.length - 1);
 function burnForDrone(r, id) {
   if (!canBurn(r, id) || r.drones.length >= MAX_DRONES) return false;
   spend(r, id);
-  if (++r.fund >= r.o.drone) {
-    r.fund = 0;
+  r.fund++;
+  finishDrones(r);
+  return true;
+}
+function finishDrones(r) {
+  while (r.drones.length < MAX_DRONES && r.fund >= droneCost(r)) {
+    r.fund -= droneCost(r);
     r.drones.push(newDrone());
   }
-  return true;
 }
 // After a win, cards used to improvise are gone for good. Reinforced fusions take their place.
 function settleFusions(r, g) {
@@ -2193,6 +2503,8 @@ if (typeof module !== 'undefined')
     FOES,
     DEFAULTS,
     MAX_DRONES,
+    droneCost,
+    finishDrones,
     copy,
     shuffle,
     weights,
@@ -2259,10 +2571,12 @@ if (typeof module !== 'undefined')
   let S;
   const fresh = o => ({
     v: 5,
+    halved: true,
     r: newRun(o),
     g: null,
     h: HOME(),
     sel: null,
+    held: null,
     panel: '',
     notice: '',
     news: [],
@@ -2291,11 +2605,11 @@ if (typeof module !== 'undefined')
   const markOf = c => (c.fusion ? glyph(c.fusion, 'fused') : has(S.r, 'improvise') ? glyph(c.mark) : '');
   const chips = p =>
     `<span class="vals">${p.cards.map(c => `<b class="${c.fusion ? 'fused' : ''}">${c.v}${markOf(c)}</b>`).join('')}</span>`;
-  const recipes = (have = null) =>
+  const recipes = () =>
     `<div class="recipes">${Object.entries(FUSIONS)
       .map(
         ([k, f]) =>
-          `<span class="${have && !have.includes(k) ? 'no' : ''}">${f.of.map(m => glyph(m)).join('<i>+</i>')}<i>=</i>${glyph(k, 'fused')}<b>${f.n}</b></span>`,
+          `<span>${f.of.map(m => glyph(m)).join('<i>+</i>')}<i>=</i>${glyph(k, 'fused')}<b>${f.n}</b></span>`,
       )
       .join('')}</div>`;
   const full = p =>
@@ -2352,13 +2666,23 @@ if (typeof module !== 'undefined')
     ['M90 39 94 37 101 51 97 53Z', '#d3c4dc'],
     ['M46 34H74Q82 34 82 42.5 82 51 74 51H46Q38 51 38 42.5 38 34 46 34Z', '#8ff0c4'],
   ];
+  // The shape of a pack's curve, drawn from the same formula that rolls its numbers
+  const SHAPE = Object.fromEntries(
+    Object.entries(DIST).map(([k, d]) => {
+      const at = Array.from({ length: 17 }, (_, i) => d.f(k === 'power' ? 0.12 + i * 0.055 : i / 16)),
+        top = Math.max(...at);
+      return [k, at.map((v, i) => `L${1 + i * 2} ${(15 - (v / top) * 13).toFixed(1)}`).join('')];
+    }),
+  );
+  const shape = k =>
+    `<svg class="shape" viewBox="0 0 34 18" aria-hidden="true"><path d="M1 17${SHAPE[k]}L33 17Z"/></svg>`;
   // A pack as a thing you can pick up. burn marks how many of its lowest cards are about to go.
   function tile(p, o = {}) {
     const loadedIn =
       p.at !== null && !o.pad
         ? `<i class="in">${S.r.drones.length > 1 ? 'Drone ' + (p.at + 1) : 'Loaded'}</i>`
         : '';
-    return `<button class="tile ${p.el} ${o.c || ''}" data-a="tap:${p.id}" data-p="${p.id}" data-drop="${o.drop || 'pack:' + p.id}" style="${o.s || ''}" aria-label="${full(p)}, ${EL[p.el].name}, cards ${p.cards.map(c => c.v).join(', ')}${p.at === null ? '' : ', loaded'}">${sym(p.el)}${o.pad ? '' : `<b class="n">${p.name}</b>`}<span class="nums">${p.cards.map((c, i) => `<b class="${i < (o.burn || 0) ? 'cut' : ''} ${c.fusion ? 'fused' : ''}">${c.v}</b>`).join('')}</span>${S.news.includes(p.id) && p.at === null ? '<i class="new">New</i>' : loadedIn}</button>`;
+    return `<button class="tile ${p.el} ${o.c || ''} ${S.held === p.id ? 'held' : ''}" data-a="tap:${p.id}" data-p="${p.id}" data-drop="${o.drop || 'pack:' + p.id}" style="${o.s || ''}" aria-pressed="${S.held === p.id}" aria-label="${full(p)}, ${EL[p.el].name}, ${DIST[p.dist].n} curve, cards ${p.cards.map(c => c.v).join(', ')}${p.at === null ? '' : ', loaded'}"><span class="kind">${sym(p.el)}${shape(p.dist)}</span>${o.pad ? '' : `<b class="n">${p.name}</b>`}<span class="nums">${p.cards.map((c, i) => `<b class="${i < (o.burn || 0) ? 'cut' : ''} ${c.fusion ? 'fused' : ''}">${c.v}</b>`).join('')}</span>${S.news.includes(p.id) && p.at === null ? '<i class="new">New</i>' : loadedIn}</button>`;
   }
 
   // What the circle would do with the packs in it
@@ -2398,7 +2722,7 @@ if (typeof module !== 'undefined')
         ? canBurn(r, p.id)
           ? `${p.name} will be used up`
           : grounded
-        : 'Plug in a pack to power the bench';
+        : `${dName(r.drones.length)} takes ${droneCost(r)} packs. Each drone puts more load on the command network`;
     }
     if (focus === 'core') {
       const p = spot('cor'),
@@ -2414,14 +2738,19 @@ if (typeof module !== 'undefined')
       const el = affinityFrom(after);
       return `This pack sets it: ${EL[el].name}${d.aff && d.aff !== el ? `, replacing ${EL[d.aff].name}` : ''}`;
     }
+    if (S.held !== null)
+      return P(S.held).at === pad
+        ? `Put ${P(S.held).name} where? Tap the circle, workbench, core or shelf`
+        : `Put ${P(S.held).name} where? Tap the drone, circle or workbench`;
     const short = r.o.minCards - power(loaded(r, pad), r.drones[pad].aff);
     if (short > 0) return `${dName(pad)} needs ${plural(short, 'more card')} to fly`;
-    return 'Lift a pack to use it, or tap to look inside';
+    return `Drag a pack to use it. ${matchMedia('(hover: hover)').matches ? 'Right-click or press I' : 'Hold it'} to look inside`;
   }
 
   function worldHTML() {
     const r = S.r,
       { pad } = S.h,
+      cost = droneCost(r),
       d = r.drones[pad],
       ps = loaded(r, pad).filter(p => !placed(p.id)),
       alt = spot('alt'),
@@ -2429,7 +2758,7 @@ if (typeof module !== 'undefined')
       plug = spot('plug'),
       cor = spot('cor'),
       m = mix(),
-      built = Math.floor((r.fund / r.o.drone) * 10),
+      built = Math.min(9, Math.floor((r.fund / cost) * 10)),
       most = r.drones.length >= MAX_DRONES,
       have = power(loaded(r, pad), d.aff),
       next = (pad + 1) % r.drones.length;
@@ -2443,7 +2772,7 @@ if (typeof module !== 'undefined')
       ${alt ? tile(alt, { drop: 'circle', s: 'left:142px;top:129px', burn: m && m.b.el === 'fire' ? burnable(alt) : 0 }) : '<p class="hintin">The pack to change goes here</p>'}
       ${stg ? tile(stg, { drop: 'circle', c: 'small', s: `left:${CORNER[stg.el][0] - 38}px;top:${CORNER[stg.el][1] - 43}px` }) : ''}</div>
     <div class="bench" data-drop="bench"><svg width="340" height="450" viewBox="0 0 340 450" aria-hidden="true"><path d="M170 0V34" stroke="#a58fb3" stroke-width="6"/><path d="M118 62 144 30H196L222 62Z" fill="#a58fb3"/><path d="M118 62H222L286 222H54Z" fill="#5a4269"/><ellipse cx="170" cy="64" rx="44" ry="7" fill="#f2c230"/><path d="M18 222H322V246H18Z" fill="#a58fb3"/><path d="M18 246H322V256H18Z" fill="#7d6590"/><path d="M32 256H308V404H32Z" fill="#554066"/><path d="M32 404H62V450H32ZM278 404H308V450H278Z" fill="#7d6590"/><path d="M84 222V194H106V222M234 222V194H256V222" fill="#7d6590"/><path d="M24 222 30 170H40V222Z" fill="#ef5a3c"/><path d="M30 170V136H40V170" fill="#d3c4dc"/><path d="M296 222V176H314V222Z" fill="#62b266"/><path d="M300 176V150M308 176V142" stroke="#d3c4dc" stroke-width="5"/><path d="M244 276V262Q244 250 230 250H186Q170 250 170 236V186" fill="none" stroke="${plug ? '#f2c230' : '#241a2e'}" stroke-width="7" stroke-linecap="round"/><g transform="translate(62 66) scale(1.8)">${PARTS.map(([q, f], i) => (i < built ? `<path d="${q}" fill="${f}"/>` : `<path d="${q}" fill="#241a2e" stroke="#d3c4dc" stroke-width="1.2" stroke-dasharray="3 2"/>`)).join('')}</g><rect class="lines" x="196" y="276" width="96" height="112" rx="10" fill="#241a2e" stroke-width="5"/><path class="lines" d="M228 318V338M260 318V338" stroke-width="8" stroke-linecap="round"/></svg>
-      <div class="cells" role="img" aria-label="${r.fund} of ${r.o.drone} power">${Array.from({ length: r.o.drone }, (_, i) => `<i class="${i < r.fund ? 'on' : i === r.fund && plug ? 'soon' : ''}"></i>`).join('')}</div><b class="n power">${most ? 'All built' : `${r.fund} of ${r.o.drone} power`}</b>
+      <div class="cells ${cost > 10 ? 'many' : ''}" role="img" aria-label="${r.fund} of ${cost} power">${Array.from({ length: cost }, (_, i) => `<i class="${i < r.fund ? 'on' : i === r.fund && plug ? 'soon' : ''}"></i>`).join('')}</div><b class="n power">${most ? 'All built' : `${r.fund} of ${cost} power`}</b>
       ${plug ? tile(plug, { drop: 'bench', c: 'small', s: 'left:206px;top:289px' }) : ''}</div>
     <div class="padzone" data-drop="bay"></div>
     <svg class="big" width="190" height="114" viewBox="0 0 120 72" aria-hidden="true"><path d="M20 20H100M28 20V34M92 20V34" stroke="#a58fb3" stroke-width="5"/><ellipse cx="22" cy="17" rx="20" ry="4" fill="#d3c4dc"/><ellipse cx="98" cy="17" rx="20" ry="4" fill="#d3c4dc"/><path d="M26 32Q60 14 94 32L86 58Q60 68 34 58Z" fill="${body}"/><path d="M60 23Q82 24 94 32L86 58Q74 64 60 65Z" fill="#0003"/><path d="M30 36 24 50M92 38 99 52" stroke="#d3c4dc" stroke-width="4"/></svg>
@@ -2508,12 +2837,13 @@ if (typeof module !== 'undefined')
     const r = S.r,
       many = r.drones.length > 1;
     return `<div class="panel" role="dialog" aria-label="${full(p)}"><div class="row head"><h2>${full(p)}</h2>${btn('close', 'Close')}</div>
-    <p>${plural(p.cards.length, 'card')}. ${DIST[p.dist].n} curve, ${p.min} to ${p.max}.${p.done.length ? ` Has taken ${[...new Set(p.done)].map(e => EL[e].name).join(', ')}.` : ''}</p>${curve(p).replace('class="curve"', `class="curve ${p.el}"`)}
+    <p>${plural(p.cards.length, 'card')}. ${shape(p.dist)} ${DIST[p.dist].n} curve, ${p.min} to ${p.max}.${p.done.length ? ` Has taken ${[...new Set(p.done)].map(e => EL[e].name).join(', ')}.` : ''}</p>${curve(p).replace('class="curve"', `class="curve ${p.el}"`)}
     <div class="hand">${p.cards.map((c, i) => `<div class="cd ${p.el} ${c.fusion ? 'fusion' : ''}"><span class="top">${sym(p.el)}${markOf(c)}<b class="n">${c.v}</b></span><b>${cardName(c)}</b><span>${(c.bits || [c]).map(b => FX[b.fx].t(b.v)).join('.<br>')}</span>${canMove(r, p, i) ? btn('move:' + i, 'Move') : ''}</div>`).join('')}</div>
     <div class="row acts">${r.drones.map((d, i) => (p.at === i ? btn('unload', many ? `Unload from ${dName(i)}` : 'Unload', 'go') : btn('load:' + i, many ? `Load into ${dName(i)}` : 'Load into drone', 'go'))).join('')}${btn('send:0', 'Change this pack')}${btn('send:1', 'Burn into another')}${btn('send:2', 'Use for affinity')}${r.drones.length < MAX_DRONES ? btn('send:3', 'Use at the workbench') : ''}</div></div>`;
   }
   const OPTS = {
-    drone: ['Packs to buy a drone', [3, 5, 7, 10, 12]],
+    drone: ['Packs for the first new drone', [3, 5, 7, 10, 12]],
+    network: ['Extra packs for each one after', [0, 5, 10, 15, 20]],
     affinity: ['Packs to set affinity', [1, 2, 3, 4]],
     reward: ['Packs per win', [1, 2, 3, 4]],
     match: ['Affinity bonus %', [25, 50, 75, 100]],
@@ -2556,6 +2886,11 @@ if (typeof module !== 'undefined')
     <p>${S.best ? `Best run: ${plural(S.best, 'win')}.` : 'No wins yet.'}</p>
     ${r.found.length ? `<h3 class="gap">Discoveries</h3><div class="finds">${r.found.map(findHTML).join('')}</div>` : ''}
     ${has(r, 'improvise') ? `<h3 class="gap">Fusion symbols</h3>${recipes()}` : ''}
+    <h3 class="gap">Pack curves</h3><div class="shapes">${Object.keys(DIST)
+      .map(k => `<span>${shape(k)}${DIST[k].n}</span>`)
+      .join(
+        '',
+      )}</div><p class="small">Low cards on the left, high on the right. The taller the shape, the more likely those numbers are.</p>
     <h3 class="gap">Run</h3><div class="row acts">${S.ask ? `<span>End this run?</span>${btn('fresh', 'Start again', 'go')}${btn('keep', 'Keep playing')}` : btn('ask', 'New run')}</div>
     <details ${S.tune ? 'open' : ''}><summary>Tuning</summary><div class="opts">${Object.entries(OPTS)
       .map(
@@ -2593,48 +2928,120 @@ if (typeof module !== 'undefined')
       .map(x => `${x[1]} ${x[0]}`)
       .join(', ');
   const nut = `<svg class="nut" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4 41 14V34L24 44 7 34V14Z" fill="#a58fb3"/><path d="M24 4 41 14V34L24 44Z" fill="#7d6590"/><circle cx="24" cy="24" r="9" fill="#33263f"/></svg>`;
-  function cardHTML(g, u, ui, c, i) {
+  // ---------- The battle: a fanned hand under the fight ----------
+  // S.unit: the drone whose hand is shown. S.lift: the raised card. S.onto: the card it was put on, awaiting a yes.
+  const calm = () => Object.assign(S, { lift: null, onto: null });
+  // What putting card a on card b would do: fuse them, or reinforce a fusion with Spare Parts
+  function joins(g, u, a, b) {
+    if (!a || !b || a === b) return null;
+    const f = a.spare ? b : a;
+    if (a.spare || b.spare)
+      return !(a.spare && b.spare) && canReinforce(g, u, f) ? { fix: u.hand.indexOf(f) } : null;
+    return canImprovise(g, u) && canFuse(a, b) ? { fuse: fuse(a, b) } : null;
+  }
+  const says = (g, u, c) =>
+    c.spare
+      ? "Spare Parts. Can't be played. Put it on a fusion to keep that fusion."
+      : `${cardName(c)}. ${describe(g, c, u).join('. ')}.${c.bits && !c.solid && c.key !== undefined ? ' Lost after this battle unless reinforced.' : ''}`;
+  function joinSays(g, u, a, b, ask) {
+    const j = joins(g, u, a, b);
+    if (!j) return '';
+    if (j.fuse)
+      return `${ask ? 'Fuse' : 'Let go to fuse'} ${cardName(j.fuse)}${ask ? '?' : '.'} You lose both cards after the battle unless you reinforce it.`;
+    return `${ask ? 'Reinforce' : 'Let go to reinforce'} ${cardName(u.hand[j.fix])}${ask ? '?' : '.'} You keep it after the battle.`;
+  }
+  // Each card keeps its place until the turn ends. A played card leaves a gap, and a drawn card fills the first gap.
+  const keyOf = c => (c.spare ? 'spare' : c.key !== undefined ? 'fusion' + c.key : c.src || 'card');
+  function places(g, ui) {
+    if (S.slots?.turn !== g.turn) S.slots = { turn: g.turn, of: [] };
+    const keys = (S.slots.of[ui] ||= []),
+      at = keys.map(() => null),
+      late = [];
+    g.units[ui].hand.forEach((c, i) => {
+      const s = keys.findIndex((k, n) => k === keyOf(c) && at[n] === null);
+      if (s < 0) late.push(i);
+      else at[s] = i;
+    });
+    for (const i of late) {
+      const gap = at.indexOf(null),
+        s = gap < 0 ? at.length : gap;
+      at[s] = i;
+      keys[s] = keyOf(g.units[ui].hand[i]);
+    }
+    return at;
+  }
+  function cardHTML(g, u, i, s, n) {
+    const mid = (n - 1) / 2,
+      o = s - mid,
+      t = mid ? o / mid : 0,
+      where = `--o:${o};--n:${Math.max(n - 1, 1)};--y:${Math.round(t * t * 16)}px;--r:${(t * 6).toFixed(1)}deg`;
+    if (i === null) return `<span class="gapcard" style="${where}"></span>`;
+    const c = u.hand[i],
+      lift = u.hand[S.lift],
+      cls = S.lift === i ? 'lift' : S.onto === i ? 'onto' : lift && joins(g, u, lift, c) ? 'could' : '';
+    const attrs = `class="cd ${c.spare ? 'spare' : c.el} ${c.fusion ? 'fusion' : ''} ${cls} ${u.plays ? '' : 'spent'}" data-a="card:${i}" data-c="${i}" data-key="${s}:${keyOf(c)}" aria-pressed="${S.lift === i}" style="${where}"`;
     if (c.spare)
-      return `<div class="cd spare"><span class="top"><b class="n">Spare Parts</b></span>${nut}<span>Can't be played. Reinforces a fusion.</span></div>`;
-    const im = S.im?.ui === ui ? S.im : null,
-      picked = im && im.picks.includes(i),
-      first = im && im.picks.length ? u.hand[im.picks[0]] : null;
-    // While improvising, only cards that could still complete a pair can be tapped
-    const can = im
-      ? picked || (im.picks.length < 2 && (first ? canFuse(first, c) : u.hand.some(x => canFuse(c, x))))
-      : !S.im && u.plays;
-    const lines = describe(g, c, u),
-      m = (c.bits || [c]).some(b => matches(g, b, u)),
-      v = (c.bits || [c]).reduce((a, b) => a + valueOn(g, b, u), 0);
-    const card = `<button class="cd ${c.el} ${c.fusion ? 'fusion' : ''} ${picked ? 'sel' : im && can ? 'could' : ''}" data-a="${im ? 'pick' : 'play'}:${ui}:${i}" ${can ? '' : 'disabled'}><span class="top">${sym(c.el)}${markOf(c)}<b class="n">${v}${m ? '<small> match</small>' : ''}</b></span><b>${cardName(c)}</b><span>${lines.join('.<br>')}</span>${c.fusion ? `<span class="keep">${c.solid ? 'Reinforced' : 'Temporary'}</span>` : ''}</button>`;
-    return !S.im && canReinforce(g, u, c)
-      ? `<div class="stack">${card}${btn(`fix:${ui}:${i}`, 'Reinforce', 'go')}</div>`
-      : card;
+      return `<button ${attrs}><span class="top"><b class="n">Spare Parts</b></span>${nut}<span>Put on a fusion to keep it</span></button>`;
+    const bits = c.bits || [c],
+      m = bits.some(b => matches(g, b, u)),
+      v = bits.reduce((a, b) => a + valueOn(g, b, u), 0);
+    return `<button ${attrs}><span class="top"><b class="n">${v}</b>${markOf(c)}${sym(c.el)}</span><b>${cardName(c)}</b><span>${describe(g, c, u).join('.<br>')}</span>${m || c.solid ? `<span class="keep">${[m && 'Match', c.solid && 'Reinforced'].filter(Boolean).join(', ')}</span>` : ''}</button>`;
   }
-  function unitHTML(g, u, ui) {
-    return `<section class="unit"><div class="uh ${u.aff || 'none'}">${droneArt(u.aff || 'none')}<span><b class="n">${dName(u.di)}</b><br><span class="small">${u.plays ? `${plural(u.plays, 'action')} left` : 'Done this turn'}. Draw pile ${u.draw.length}</span></span><span class="tools">${!S.im && canJig(g, u) ? btn('jig:' + ui, 'Jig') : ''}${!S.im && canImprovise(g, u) ? btn('im:' + ui, 'Improvise') : ''}</span></div>
-    <div class="hand">${u.hand.map((c, i) => cardHTML(g, u, ui, c, i)).join('')}</div></section>`;
+  const busy = u => u.plays && u.hand.some(c => !c.spare);
+  function battleFoot(g, u) {
+    const lift = u.hand[S.lift],
+      j = joins(g, u, lift, u.hand[S.onto]);
+    if (j) return btn('calm', 'Cancel') + btn('join', j.fuse ? 'Fuse and play' : 'Reinforce', 'go wide');
+    if (lift)
+      return (
+        btn('calm', 'Put back') + btn('playc', 'Play', 'go wide', u.plays && !lift.spare ? '' : 'disabled')
+      );
+    const other = busy(u) ? -1 : g.units.findIndex(busy);
+    return (
+      (canJig(g, u) ? btn('jig', 'Jig') : '') +
+      btn('end', 'End turn', `wide ${g.units.some(busy) ? '' : 'go'}`) +
+      (other < 0 ? '' : btn('unit:' + other, dName(g.units[other].di), 'go wide'))
+    );
   }
-  // Which symbols this hand could make right now
-  const possible = u => [
-    ...new Set(
-      u.hand.flatMap((a, i) =>
-        u.hand
-          .slice(i + 1)
-          .filter(b => canFuse(a, b))
-          .map(b => fusionOf(a.mark, b.mark)),
-      ),
-    ),
-  ];
-  function endBar(g) {
-    if (!S.im)
-      return `<div class="wrap row">${btn('end', 'End turn', g.units.some(u => u.plays && u.hand.some(c => !c.spare)) ? '' : 'go')}<span class="small">Round ${S.r.round}, turn ${g.turn}</span></div>`;
-    const u = g.units[S.im.ui],
-      [a, b] = S.im.picks.map(i => u.hand[i]);
-    if (!b)
-      return `<div class="wrap"><p>${a ? 'Now pick a card to fuse it with.' : 'Pick two cards whose marks make a symbol.'}</p>${recipes(possible(u))}<div class="row acts">${btn('imcancel', 'Cancel')}</div></div>`;
-    const c = fuse(a, b);
-    return `<div class="wrap"><p class="row">${glyph(c.fusion, 'fused big')}<span><b class="n">${cardName(c)}</b><br>${describe(g, c, u).join('. ')}.</span></p><p class="small acts">Uses 1 action and plays both effects now. If you don't reinforce it this battle, you lose both cards for good.</p><div class="row acts">${btn('imdo', 'Fuse and play', 'go')}${btn('imcancel', 'Cancel')}</div></div>`;
+  function battleSay(g, u) {
+    const lift = u.hand[S.lift];
+    return (
+      joinSays(g, u, lift, u.hand[S.onto], true) ||
+      (lift && says(g, u, lift)) ||
+      g.log ||
+      `Drag a card up to play it. Each drone has ${plural(g.o.plays, 'action')} a turn.`
+    );
+  }
+  function battleHTML(g) {
+    if (!g.units[S.unit]) S.unit = 0;
+    const u = g.units[S.unit],
+      m = g.me,
+      at = places(g, S.unit);
+    return `<div class="battle">
+    <div class="scene" data-drop="field"><svg class="ground" viewBox="0 0 390 400" preserveAspectRatio="none" aria-hidden="true"><path d="M0 250Q195 170 390 250V400H0Z" fill="#7a5070"/><path d="M0 300Q195 222 390 300V400H0Z" fill="#5d4270"/></svg>
+      <div class="foerow"><div class="who"><b class="n">${g.foe.n}</b><div class="bar theirs"><i style="width:${(g.foe.hp / g.foe.max) * 100}%"></i></div><div class="st">${g.foe.hp} of ${g.foe.max} hull<br>${stat(
+        [
+          [g.foe.sh, 'Shield'],
+          [g.foe.cor, 'Corrosion'],
+          [g.foe.jam, 'Jam'],
+        ],
+      )}</div><div class="intent">${intent(g)}</div></div><div class="art ${S.hf ? 'hit' : ''}">${foeArt(g.fi, g.foe.boss, g.foe.hard)}</div></div>
+      <div class="ourrow"><div class="who"><div class="art ${S.hm ? 'hit' : ''}"><svg viewBox="-24 14 236 106" aria-hidden="true">${shipArt}</svg></div><div class="bar"><i style="width:${(m.hp / m.max) * 100}%"></i></div><div class="st">${m.hp} of ${m.max} hull<br>${stat(
+        [
+          [m.sh, 'Shield'],
+          [m.spikes, 'Spikes'],
+          [m.expose, 'Expose'],
+          [m.leak, 'Leak'],
+        ],
+      )}</div></div>
+      <div class="wing n${g.units.length}">${g.units
+        .map(
+          (x, i) =>
+            `<button class="unit ${i === S.unit ? 'on' : ''}" data-a="unit:${i}" aria-pressed="${i === S.unit}" aria-label="${dName(x.di)}, ${plural(x.plays, 'action')} left">${droneArt(x.aff || 'none')}<b class="n">${dName(x.di)}</b><span class="pips">${Array.from({ length: Math.max(g.o.plays, x.plays) }, (_, k) => `<i class="${k < x.plays ? 'on' : ''}"></i>`).join('')}</span></button>`,
+        )
+        .join('')}</div></div></div>
+    <div class="tray"><p class="say" role="status">${battleSay(g, u)}</p><div class="fan" data-unit="${S.unit}" data-turn="${g.turn}">${at.map((i, s) => cardHTML(g, u, i, s, at.length)).join('')}</div>
+    <div class="foot">${battleFoot(g, u)}</div><p class="count">Round ${S.r.round}, turn ${g.turn}. ${plural(u.draw.length, 'card')} left to draw</p></div></div>`;
   }
   function overHTML(g) {
     const w = S.won,
@@ -2669,7 +3076,7 @@ if (typeof module !== 'undefined')
             .map(P)
             .map(
               p =>
-                `<div class="pack ${p.el}"><span class="top">${sym(p.el)}<b class="n">${p.name}</b></span><span class="in">${curve(p)}${chips(p)}</span></div>`,
+                `<div class="pack ${p.el}"><span class="top">${sym(p.el)}<b class="n">${p.name}</b>${shape(p.dist)}</span><span class="in">${curve(p)}${chips(p)}</span></div>`,
             )
             .join('')}</div>`
         : `<p>The run ends in round ${r.round}, with ${plural(r.round - 1, 'win')}. Best run: ${plural(S.best, 'win')}.</p>`
@@ -2680,33 +3087,45 @@ if (typeof module !== 'undefined')
     <h3>What each pack did</h3><p class="small soft">Damage, shield, repair and status added together, over ${plural(g.turn, 'turn')}.</p>${bars}</div>`;
   }
   function fight() {
-    const g = S.g,
-      f = FOES[g.fi],
-      m = g.me;
-    return `<div class="arena"><div class="wrap sides"><div><svg class="${S.hm ? 'hit' : ''}" viewBox="-24 0 250 128" aria-hidden="true">${shipArt}</svg><b class="n">Your ship</b><div class="bar"><i style="width:${(m.hp / m.max) * 100}%"></i></div><div class="st">${m.hp} of ${m.max} hull<br>${stat(
-      [
-        [m.sh, 'Shield'],
-        [m.spikes, 'Spikes'],
-        [m.expose, 'Expose'],
-        [m.leak, 'Leak'],
-      ],
-    )}</div></div>
-    <div class="foeside">${g.over ? '' : `<div class="intent">${intent(g)}</div>`}<div class="${S.hf ? 'hit' : ''}">${foeArt(g.fi, g.foe.boss, g.foe.hard)}</div><b class="n">${g.foe.n}</b><div class="bar"><i style="width:${(g.foe.hp / g.foe.max) * 100}%"></i></div><div class="st">${g.foe.hp} of ${g.foe.max} hull<br>${stat(
-      [
-        [g.foe.sh, 'Shield'],
-        [g.foe.cor, 'Corrosion'],
-        [g.foe.jam, 'Jam'],
-      ],
-    )}</div></div></div></div>
-    <div class="wrap">${g.over ? overHTML(g) : `<p class="log" aria-live="polite">${g.log || `Tap a card to play it. Each drone has ${plural(g.o.plays, 'action')} a turn.`}</p>${g.units.map((u, i) => unitHTML(g, u, i)).join('')}`}</div>
-    ${g.over ? '' : `<div class="endbar">${endBar(g)}</div>`}`;
+    const g = S.g;
+    if (!g.over) return battleHTML(g);
+    return `<div class="arena"><div class="wrap sides"><svg class="${S.hm ? 'hit' : ''}" viewBox="-24 0 250 128" aria-hidden="true">${shipArt}</svg><div class="${S.hf ? 'hit' : ''}">${foeArt(g.fi, g.foe.boss, g.foe.hard)}</div></div></div><div class="wrap">${overHTML(g)}</div>`;
   }
   let shown = 'home'; // the focus now on screen, so that a change can be animated
+  let lastPeek = null;
+  // Cards only move for a reason: a new one slides in from the side, and the rest shuffle up if the hand grows
+  function cardsAt() {
+    const fan = app.querySelector('.fan');
+    if (!fan) return null;
+    const cards = [...fan.querySelectorAll('[data-key]')].map(c => [c.dataset.key, c.offsetLeft]);
+    return { unit: fan.dataset.unit, turn: fan.dataset.turn, at: new Map(cards) };
+  }
+  function settleCards(was) {
+    const fan = app.querySelector('.fan');
+    if (!fan || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (was && was.unit !== fan.dataset.unit) return;
+    const same = was && was.turn === fan.dataset.turn;
+    let n = 0;
+    for (const c of fan.querySelectorAll('[data-key]')) {
+      const old = same ? was.at.get(c.dataset.key) : undefined,
+        dx = old === undefined ? fan.clientWidth - c.offsetLeft : old - c.offsetLeft;
+      if (dx)
+        c.animate(
+          { translate: [`${dx}px 0`, '0 0'] },
+          { duration: 220, easing: 'ease-out', delay: old === undefined ? 45 * n++ : 0, fill: 'backwards' },
+        );
+    }
+  }
   function render() {
     const a = document.activeElement?.dataset?.a,
       scroll = app.querySelector('.rack')?.scrollLeft || 0;
+    const was = cardsAt();
     app.innerHTML = S.g ? fight() : lab();
-    if (a) app.querySelector(`[data-a="${a}"]`)?.focus({ preventScroll: true });
+    settleCards(was);
+    if (S.sel !== null) lastPeek = S.sel;
+    else if (a !== 'close') lastPeek = null;
+    const back = a === 'close' && lastPeek !== null ? `tap:${lastPeek}` : a;
+    if (back) app.querySelector(`[data-a="${back}"]`)?.focus({ preventScroll: true });
     const hangar = app.querySelector('.hangar');
     if (hangar) {
       hangar.dataset.focus = shown;
@@ -2731,7 +3150,8 @@ if (typeof module !== 'undefined')
   }
   addEventListener('resize', fit);
 
-  const clear = () => Object.assign(S, { sel: null, panel: '', moving: null, notice: '', ask: false });
+  const clear = () =>
+    Object.assign(S, { sel: null, held: null, panel: '', moving: null, notice: '', ask: false });
   const FOCI = ['home', 'circle', 'bench', 'core'];
   function go(focus) {
     clear();
@@ -2745,6 +3165,7 @@ if (typeof module !== 'undefined')
       h = g.foe.hp,
       m = g.me.hp;
     fn(g);
+    calm();
     S.hf = g.foe.hp < h;
     S.hm = g.me.hp < m;
     if (!g.over || S.won) return;
@@ -2760,6 +3181,14 @@ if (typeof module !== 'undefined')
     }
     S.best = Math.max(S.best, S.r.round - 1);
   }
+  function joinCards(a, b) {
+    during(g => {
+      const u = g.units[S.unit],
+        j = joins(g, u, u.hand[a], u.hand[b]);
+      if (j?.fuse) improvise(g, S.unit, a, b);
+      else if (j) reinforce(g, S.unit, j.fix);
+    });
+  }
   const act = {
     // Tapping does everything dragging does: at home it opens a pack, elsewhere it places it
     tap(id) {
@@ -2770,12 +3199,21 @@ if (typeof module !== 'undefined')
         S.moving = null;
         if (moveFusion(S.r, from, i, id)) S.notice = `${name} is now in ${full(P(id))}`;
       } else if (placed(id)) putAway(id);
-      else if (focus === 'home') Object.assign(S, { sel: id, notice: '' });
-      else drop(id, focus);
+      else if (focus === 'home') {
+        const h = S.held;
+        if (h !== null && h !== id && P(id).at === S.h.pad && P(h).at !== S.h.pad) drop(h, 'bay');
+        else Object.assign(S, { held: h === id ? null : id, notice: '' });
+      } else drop(id, focus);
     },
     close: clear,
     focus(i) {
-      go(FOCI[i]);
+      const id = S.held;
+      if (id === null || !i) go(FOCI[i]);
+      else if (i === 3 && P(id).at !== S.h.pad) drop(id, 'bay');
+      else {
+        go(FOCI[i]);
+        drop(id, FOCI[i]);
+      }
     },
     pad(i) {
       S.h.pad = i;
@@ -2863,8 +3301,8 @@ if (typeof module !== 'undefined')
     foe(n) {
       choosePolished(S.r, n);
     },
-    jig(ui) {
-      during(g => useJig(g, ui));
+    jig() {
+      during(g => useJig(g, S.unit));
     },
     weld(key) {
       S.g.fusions[key].solid = true;
@@ -2875,31 +3313,28 @@ if (typeof module !== 'undefined')
     },
     fight() {
       go('home');
-      S.won = S.im = null;
-      S.news = [];
-      S.g = startFight(S.r);
+      Object.assign(S, { won: null, news: [], unit: 0, slots: null, g: startFight(S.r) });
+      calm();
       scrollTo(0, 0);
     },
-    im(ui) {
-      S.im = { ui, picks: [] };
+    unit(i) {
+      calm();
+      S.unit = i;
     },
-    pick(ui, i) {
-      const p = S.im.picks;
-      S.im.picks = p.includes(i) ? p.filter(x => x !== i) : [...p, i];
+    calm,
+    // Tapping a card raises it. Then tap the fight to play it, or a glowing card to join them
+    card(i) {
+      const u = S.g.units[S.unit];
+      if (S.onto !== null) S.onto = null;
+      else if (S.lift === i) calm();
+      else if (S.lift !== null && joins(S.g, u, u.hand[S.lift], u.hand[i])) S.onto = i;
+      else S.lift = i;
     },
-    imcancel() {
-      S.im = null;
+    playc() {
+      during(g => play(g, S.unit, S.lift));
     },
-    imdo() {
-      const { ui, picks } = S.im;
-      S.im = null;
-      during(g => improvise(g, ui, ...picks));
-    },
-    fix(ui, i) {
-      during(g => reinforce(g, ui, i));
-    },
-    play(u, c) {
-      during(g => play(g, u, c));
+    join() {
+      joinCards(S.lift, S.onto);
     },
     end() {
       during(endTurn);
@@ -2929,6 +3364,7 @@ if (typeof module !== 'undefined')
     const { h } = S,
       other = to && to.startsWith('pack:') ? +to.slice(5) : null;
     S.notice = '';
+    S.held = null;
     if (to === 'core' && h.focus === 'home') to = 'bay'; // a quick drop loads, holding opens the core
     if (other !== null && other !== id) {
       go('circle');
@@ -2952,7 +3388,8 @@ if (typeof module !== 'undefined')
   }
   // Dragging. The page isn't redrawn until the pack is let go, since that would end a touch.
   let drag = null,
-    dragged = false;
+    dragged = false,
+    pressed = false;
   // Zoomed in, anywhere in the scene counts as the thing in focus
   const under = e => {
     const el = document.elementFromPoint(e.clientX, e.clientY);
@@ -2975,9 +3412,19 @@ if (typeof module !== 'undefined')
       return `Burn ${EL[p.el].name} into ${P(+to.slice(5)).name}`;
     return `${full(p)}, ${EL[p.el].name}`;
   }
+  // Look inside a pack: hold it, right-click it, or press I or the Menu key
+  function peek(id) {
+    if (S.g || S.moving || S.panel || S.sel !== null) return;
+    if (drag) dragged = pressed = true; // lifting the finger must not press what opened under it
+    endDrag();
+    Object.assign(S, { sel: id, held: null, notice: '' });
+    render();
+    app.querySelector('.panel .btn').focus({ preventScroll: true });
+  }
   function endDrag() {
     if (!drag) return;
     clearTimeout(drag.hold);
+    clearTimeout(drag.peek);
     drag.ghost?.remove();
     app.querySelector('.hangar')?.classList.remove('carrying');
     drag = null;
@@ -2989,6 +3436,7 @@ if (typeof module !== 'undefined')
     dragged = false;
     if ((t && !S.moving) || swipe)
       drag = { t, id: t ? +t.dataset.p : null, x: e.clientX, y: e.clientY, pid: e.pointerId, swipe };
+    if (drag?.t && e.pointerType !== 'mouse') drag.peek = setTimeout(peek, 450, drag.id);
   });
   addEventListener('pointermove', e => {
     if (!drag || e.pointerId !== drag.pid || drag.swipe) return;
@@ -2996,6 +3444,7 @@ if (typeof module !== 'undefined')
       const dx = Math.abs(e.clientX - drag.x),
         dy = Math.abs(e.clientY - drag.y);
       if (Math.hypot(dx, dy) < 8) return;
+      clearTimeout(drag.peek);
       // On a long shelf a sideways slide scrolls it, and lifting picks the pack up
       if (e.pointerType === 'touch' && dx > dy && drag.t.closest('.rack.long')) return;
       dragged = true;
@@ -3028,6 +3477,7 @@ if (typeof module !== 'undefined')
     }
   });
   addEventListener('pointerup', e => {
+    setTimeout(() => (dragged = pressed = false), pressed ? 300 : 0);
     if (!drag || e.pointerId !== drag.pid) return;
     const { id, ghost, swipe, x } = drag,
       to = dropOf(under(e)),
@@ -3042,7 +3492,6 @@ if (typeof module !== 'undefined')
       drop(id, to);
       render();
     }
-    setTimeout(() => (dragged = false), 0);
   });
   addEventListener('pointercancel', e => {
     if (!drag || e.pointerId !== drag.pid) return;
@@ -3051,13 +3500,105 @@ if (typeof module !== 'undefined')
     dragged = false;
     if (redraw) render();
   });
+  // In a fight: drag a card up to play it, or onto a glowing card to join them
+  let pull = null;
+  const cardUnder = e => document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-c], .scene');
+  function endPull() {
+    pull?.ghost?.remove();
+    pull = null;
+  }
+  app.addEventListener('pointerdown', e => {
+    const t = S.g && !S.g.over && e.button <= 0 && !pull && e.target.closest('[data-c]');
+    dragged = false;
+    if (t) pull = { t, i: +t.dataset.c, x: e.clientX, y: e.clientY, pid: e.pointerId };
+  });
+  addEventListener('pointermove', e => {
+    if (!pull || e.pointerId !== pull.pid) return;
+    const g = S.g,
+      u = g.units[S.unit],
+      c = u.hand[pull.i],
+      say = app.querySelector('.say');
+    if (!pull.ghost) {
+      if (Math.hypot(e.clientX - pull.x, e.clientY - pull.y) < 8) return;
+      dragged = true;
+      const { width, height } = getComputedStyle(pull.t);
+      pull.ghost = pull.t.cloneNode(true);
+      pull.ghost.className = pull.t.className.replace(/lift|onto|could/g, '') + ' ghost';
+      pull.ghost.style.cssText = `width:${width};height:${height}`;
+      document.body.append(pull.ghost);
+      for (const x of app.querySelectorAll('[data-c]')) {
+        x.classList.remove('lift', 'onto', 'could');
+        x.classList.add(x === pull.t ? 'lifted' : joins(g, u, c, u.hand[x.dataset.c]) ? 'could' : 'dim');
+      }
+    }
+    pull.ghost.style.left = e.clientX + 'px';
+    pull.ghost.style.top = e.clientY + 'px';
+    const el = cardUnder(e);
+    if (el === pull.el) return;
+    pull.el?.classList.remove('over');
+    el?.classList.add('over');
+    pull.el = el;
+    say.textContent = el?.matches('.scene')
+      ? c.spare
+        ? says(g, u, c)
+        : u.plays
+          ? `Let go to play it. ${describe(g, c, u).join('. ')}.`
+          : `${dName(u.di)} has no actions left`
+      : (el && joinSays(g, u, c, u.hand[el.dataset.c])) || says(g, u, c);
+  });
+  addEventListener('pointerup', e => {
+    if (!pull || e.pointerId !== pull.pid) return;
+    const { i, ghost } = pull,
+      el = cardUnder(e);
+    endPull();
+    if (!ghost) return;
+    calm();
+    if (el?.matches('.scene')) during(g => play(g, S.unit, i));
+    else if (el) joinCards(i, +el.dataset.c);
+    render();
+  });
+  addEventListener('pointercancel', e => {
+    if (!pull || e.pointerId !== pull.pid) return;
+    const redraw = !!pull.ghost;
+    endPull();
+    dragged = false;
+    if (redraw) render();
+  });
   app.addEventListener('click', e => {
     if (dragged) return;
     const b = e.target.closest('[data-a]');
+    // With a pack picked up, the drone and the shelf are places to put it
+    if (!b && !S.g && S.held !== null) {
+      const to = e.target.closest('[data-drop]')?.dataset.drop;
+      if (to) drop(S.held, to);
+      else clear();
+      render();
+      return;
+    }
+    if (!b && S.g && !S.g.over && S.lift !== null) {
+      if (!e.target.closest('.scene')) calm();
+      else if (S.g.units[S.unit].plays && !S.g.units[S.unit].hand[S.lift].spare) act.playc();
+      render();
+      return;
+    }
     if (!b || b.disabled) return;
     const [k, ...n] = b.dataset.a.split(':');
     act[k](...n.map(Number));
     render();
+  });
+  app.addEventListener('contextmenu', e => {
+    const t = !S.g && e.target.closest('[data-p]');
+    if (!t) return;
+    e.preventDefault();
+    if (!drag?.ghost) peek(+t.dataset.p);
+  });
+  addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.target.matches?.('select, input')) return;
+    if (e.key === 'Escape') onBack();
+    else if (e.key.toLowerCase() === 'i' && !S.g) {
+      const id = document.activeElement?.dataset?.p ?? S.held;
+      if (id !== null) peek(+id);
+    }
   });
   app.addEventListener('change', e => {
     const k = e.target.dataset.o;
@@ -3068,11 +3609,11 @@ if (typeof module !== 'undefined')
   });
   // Android back button: close a panel first. false lets the app close, and the save brings a fight back.
   window.onBack = () => {
-    if (S.im) act.imcancel();
+    if (S.g && !S.g.over && S.lift !== null) calm();
     else if (S.g) {
       if (!S.won || S.r.offer.length) return false;
       act.next();
-    } else if (S.sel !== null || S.panel || S.moving) clear();
+    } else if (S.sel !== null || S.held !== null || S.panel || S.moving) clear();
     else if (S.h.focus !== 'home') go('home');
     else return false;
     render();
@@ -3081,7 +3622,15 @@ if (typeof module !== 'undefined')
   const start = d => {
     S = d && d.v === 5 && d.r ? d : fresh();
     S.r.o = { ...DEFAULTS, ...S.r.o }; // older saves lack newer settings
+    // v0.12 halved the cost of drones. Saves keep their settings, so move the old default over once
+    if (!S.halved && S.r.o.drone === 10) {
+      S.r.o.drone = S.r.o.network = DEFAULTS.drone;
+      if (!S.g) finishDrones(S.r);
+    }
+    S.halved = true;
     S.h = { ...HOME(), ...S.h };
+    S.held = null;
+    calm();
     for (const k of SPOTS) if (!spot(k)) S.h[k] = null;
     if (S.h.pad >= S.r.drones.length) S.h.pad = 0;
     if (S.sel === undefined || (S.sel !== null && !P(S.sel))) S.sel = null;

@@ -162,7 +162,8 @@ const DEFAULTS = {
   start: 3, // packs at the start of a run
   reward: 2, // packs per win
   affinity: 3, // packs burned to set a drone's affinity
-  drone: 10, // packs burned to buy a drone
+  drone: 5, // packs burned to build the first extra drone
+  network: 5, // packs added to that for every one built after it, as the command network gets harder to run
   hand: 4, // cards each drone draws per turn
   plays: 2, // cards each drone plays per turn
   match: 50, // affinity bonus, percent
@@ -335,14 +336,19 @@ function burnOnDrone(r, id, i) {
   }
   return true;
 }
+const droneCost = r => r.o.drone + r.o.network * (r.drones.length - 1);
 function burnForDrone(r, id) {
   if (!canBurn(r, id) || r.drones.length >= MAX_DRONES) return false;
   spend(r, id);
-  if (++r.fund >= r.o.drone) {
-    r.fund = 0;
+  r.fund++;
+  finishDrones(r);
+  return true;
+}
+function finishDrones(r) {
+  while (r.drones.length < MAX_DRONES && r.fund >= droneCost(r)) {
+    r.fund -= droneCost(r);
     r.drones.push(newDrone());
   }
-  return true;
 }
 // After a win, cards used to improvise are gone for good. Reinforced fusions take their place.
 function settleFusions(r, g) {
@@ -680,6 +686,8 @@ if (typeof module !== 'undefined')
     FOES,
     DEFAULTS,
     MAX_DRONES,
+    droneCost,
+    finishDrones,
     copy,
     shuffle,
     weights,

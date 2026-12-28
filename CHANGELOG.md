@@ -6,6 +6,12 @@ history was reconstructed on 2026-12-29 from that chat and the files that surviv
 **Code kept** means the files are in the commit tagged with that version. **Notes only** means the code for that version was
 overwritten by later ones and could not be recovered. Its changes are in the next version whose code was kept.
 
+## 0.12.0 - 2026-12-28
+
+*Code kept*
+
+- New drones cost 5, 10, then 15 packs. Runs in progress switch to the new cost.
+
 ## 0.11 - 2026-12-28
 
 *Notes only*

@@ -1,0 +1,26 @@
+plugins { id 'com.android.application' version '8.7.3' }
+
+android {
+    namespace 'com.garbagetron.packlab'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.garbagetron.packlab'
+        minSdk 24
+        targetSdk 34
+        versionCode 13       // keep in step with build-apk.sh
+        versionName '0.9'
+    }
+    sourceSets.main.assets.srcDirs = ['../../web']
+    signingConfigs {
+        testing {
+            storeFile file('../test-key.jks')
+            storePassword 'android'
+            keyAlias 'packlab'
+            keyPassword 'android'
+        }
+    }
+    buildTypes {
+        debug { signingConfig signingConfigs.testing }
+        release { signingConfig signingConfigs.testing } // replace before any store release
+    }
+}

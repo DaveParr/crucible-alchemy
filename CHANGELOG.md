@@ -6,6 +6,15 @@ history was reconstructed on 2026-12-29 from that chat and the files that surviv
 **Code kept** means the files are in the commit tagged with that version. **Notes only** means the code for that version was
 overwritten by later ones and could not be recovered. Its changes are in the next version whose code was kept.
 
+## 0.9.0 - 2026-12-28
+
+*Code kept*
+
+- The prepare screen is now a hangar: drag packs onto the drone, the alchemy circle or the workbench.
+- Affinity has its own zoomed view with a confirm step.
+- Swipe between drones and scroll the pack shelf.
+- Marks, fusions and discoveries stay hidden until the first boss is beaten.
+
 ## 0.8.1 - 2026-12-28
 
 *Notes only*

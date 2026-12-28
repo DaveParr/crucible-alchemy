@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Package name, version and SDK levels live in app/build.gradle and ../build-apk.sh -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application android:label="Garbagetron" android:icon="@mipmap/ic" android:theme="@style/App" android:allowBackup="true">
+    <activity android:name="com.garbagetron.packlab.Main" android:exported="true"
+        android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode|fontScale">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+    </activity>
+  </application>
+</manifest>

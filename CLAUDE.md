@@ -1,0 +1,161 @@
+# Garbagetron
+
+Prototype of a deckbuilder where you destroy small card packs to alter other packs, then fight with drones over a run of tougher rounds.
+Original design notes: `docs/design-notes.md`. Treat them as the source of intent.
+
+## Commands
+
+- `npm test`: rules tests (Node 20+, no dependencies to install)
+- `npm run sim`: how far whole runs get with different spending plans
+- `npm run bundle`: single-file web version in `dist/garbagetron.html`
+- `python3 test/ui.py`: click-through at phone size (Playwright and Chrome)
+- `android/build-apk.sh`: signed APK in `dist/` on Ubuntu/Debian, no Google downloads
+- `cd android && ./gradlew assembleRelease`: same app through the normal Android toolchain
+
+To play, open `web/index.html` in a browser. There is no build step.
+
+## Layout
+
+- `web/engine.js`: all rules, no DOM. Browser globals, also exported for Node.
+- `web/ui.js`: one state object `S`, redrawn in full after each action. `act` maps `data-a` attributes to actions.
+  - Preparing happens in the hangar, one scene with a camera. `S.h.focus` is home, circle, bench or core, and CSS moves the
+    camera. `S.h.alt`, `stg`, `plug` and `cor` are packs placed in a spot. Nothing burns until that spot's button is pressed.
+  - `drop(id, to)` handles both dragging and tapping. The page is never redrawn during a drag, because removing the touched
+    element ends the touch.
+- `web/style.css`, `web/fonts/`: look and bundled fonts.
+- `android/`: a WebView wrapper that ships `web/` as its assets.
+
+## Rules
+
+A run is endless rounds of prepare, then fight. Losing a fight ends the run. The hull is fully repaired between fights.
+**Packs are the only currency.** You start with 3, loaded in 1 drone with no affinity: always one Fire
+and two other different elements, all on the normal curve. You gain 2 random packs per win.
+
+A pack can be loaded into a drone, where it stays and is reusable, or burned for good:
+
+- **On another pack.** Fire burns its 2 lowest cards. Air rerolls values on another curve. Water rerolls effects from
+  all elements. Earth rolls a new maximum from 6 to 13 and rescales values to fit: good for low packs, a gamble for
+  high ones. The odds are shown before you commit.
+  The first burn of each element on a pack is safe. Repeating one risks destroying both packs: 15%, then 30%, 45% and so
+  on, counting every repeat that pack has taken. It is refused if losing both would leave nothing able to fly.
+- **On a drone's core.** The third pack sets its affinity: the most burned element, or the last one if all three differ. Three
+  more change it.
+- **For a new drone.** 10 packs, paid in instalments. It arrives with no affinity. Maximum 4 drones.
+
+Each drone has its own deck, made of the packs loaded in it, and needs 10 cards to fly. Cards from packs that match its
+affinity count double, so a specialised drone can fly on one untouched pack. Extra packs are allowed. Each turn every
+drone draws 4 of its cards and plays 2.
+Affinity gives matching cards +50% value, unless the opponent has that element.
+A burn is refused if it would leave too few cards to fly any drone.
+Drones can't be lost. The run ends when the ship's hull reaches 0.
+
+### Fusions
+
+Every card carries one of five marks: circle, crescent, cross, dart, bar. Marks are separate from elements.
+
+| Marks | Symbol |
+| --- | --- |
+| circle + cross | Copper |
+| circle + dart | Iron |
+| circle + bar | Salt |
+| circle + crescent | Crystal (historically congelation, drawn as Taurus; `congelation` in code) |
+| crescent + cross | Lead |
+
+A fusion is named after its symbol and both effects, in the order they happen: Copper Pierce Ram. Two of the same effect
+make a Twin: Iron Twin Blast.
+
+- **Improvise**, once per turn: for one action, merge two cards in one drone's hand whose marks make a symbol. Both effects
+  happen now. The fusion joins that drone's deck for the battle, along with a Spare Parts card that can't be played.
+- **Reinforce:** with the fusion and a Spare Parts card in the same hand, spend one action to use up the parts and keep the
+  fusion for good. It replaces its two cards, in the first card's pack.
+- **Otherwise** the fusion and both original cards are lost after the battle.
+- A fusion can't be fused again. In simulations, allowing it broke the game.
+
+### Acts, bosses and discoveries
+
+Every fourth round is a boss: a flagship version of a faction, 30% stronger. Discoveries last for the run only, and a new
+run starts with none.
+
+| Discovery | Found by | Effect |
+| --- | --- | --- |
+| Improvise | First boss | Unlocks fusing |
+| Field weld | Second boss | After each win, reinforce one fusion for free |
+| Jig | Polished enemies | Once per battle, redraw a hand holding a loose fusion and Spare Parts |
+| Re-etch | Polished enemies | Burn a pack to reroll the marks on another |
+| Transplant | Polished enemies | Move fusions between packs, between battles |
+
+From act 2, one round per act offers a choice of opponent: a normal one, or a polished one that is 20% stronger. Beating the
+polished one gives a choice of two common discoveries, or 2 extra packs once they have all been found.
+After the first boss, enemies are 10% stronger but grow at half speed (`FUSED`, `EASE`).
+
+**Decided by the designer:** the four uses for a pack, 3 packs for affinity, 10 for a drone, 1 drone and 3 packs at the
+start, 2 packs per win, minimum packs per drone that falls over time, Fire and Air roles.
+
+Also theirs: improvising fuses two cards mid-battle, reinforcing needs a Spare Parts card, failed fusions lose both cards,
+and marks limit which cards can fuse. Fusing sits behind a mid-game boss, improvising unlocks discoveries, and everything
+resets after a run. All four abilities besides Improvise were the designer's ideas.
+
+They also set the 10-card minimum with matching cards counting double, and polished enemies as the source of discoveries
+because discoveries were arriving too fast.
+
+They also asked for repeat burns to be unstable, and chose this version over a hard limit per element. Earth regenerating a
+pack's range, instead of always adding, was their idea too.
+
+**Interpretations by Claude, check with the designer:** "10" for a drone means 10 packs; affinity by majority; each drone
+draws and plays only its own cards; hull repairs fully; runs are endless; polished enemies are optional and start in act 2.
+
+**Placeholders Claude made up:** Water and Earth roles, card effects and numbers, cards drawn and played, the match
+bonus, the opponents and how they scale, all names and art.
+
+## Balance so far (2,000 runs per plan, simple greedy player that always fights polished enemies)
+
+| Plan | Average wins | Beat first boss | More wins after it |
+| --- | --- | --- | --- |
+| Load every pack | 2.6 | 1% | 0.4 |
+| Load the best, burn nothing | 3.1 | 14% | 1.9 |
+| Upgrade packs | 4.0 | 36% | 2.4 |
+| Affinity, then upgrades | 4.7 | 42% | 3.9 |
+| Save for a second drone | 3.3 | 14% | 3.3 |
+
+- One pack can no longer be upgraded forever. When Earth always added 2, 40 spare packs took a pack's average card from
+  about 3.5 to 20. Regenerating the range caps that near 9 by itself, and near 7 with risky repeats.
+- Always fighting polished enemies costs this player a little. Compare with `npm run sim -- 1500 nopolish`.
+- The player picks discoveries at random, never uses Re-etch or Transplant, only uses Earth on packs with a maximum of 9
+  or less, and won't take more than a 26% risk.
+
+## Look and feel, agreed with the designer
+
+- It should feel like a game, not a set of menus. Drag packs instead of using pop-ups.
+- One hangar: the drone in front, the alchemy circle and a workbench behind it, each brought into focus by tapping it or by
+  holding a pack over it. The workbench takes packs as power and builds the new drone piece by piece. Not a forge.
+- Marks, fusions and discoveries stay hidden until the first boss is beaten.
+- Mock-ups are in the Claude design "Garbagetron layout options". Its battle screen, where you drag cards to play them or
+  onto each other to fuse, isn't built yet.
+
+## Not built yet
+
+- Haywire: drones have a power limit, and going over it risks a random card being played. Simulated, then parked by the
+  designer. A random card alone is barely a penalty. Playing it free but damaging the hull by its number worked best. Keep
+  the 10-card minimum beside it, or decks shrink to about 4 cards
+- A brake on extra drones, noted for later by the designer. Nearly all simulated runs past 20 wins have a second drone,
+  whatever limits upgrades. Ideas: each new drone costs more, or all drones share one pool of actions
+- More discoveries. There are only three common ones
+- Bosses with their own moves, and enemies that gain tricks in later rounds
+- Ideas offered for fusions, not agreed: a small trait per symbol, Mercury as a rare circle + crescent + cross fusion, and
+  same, neighbouring or opposite elements changing how a fusion behaves
+- Drones with their own hull that can be destroyed, offered as an idea and not agreed
+- Dungeons with a shape or an end, and choosing which packs to take
+- Factions you can talk to as well as fight, and the taboo on mixing elements
+- Rune drives that hack enemy drones
+
+## Watch out for
+
+- Raise `RULES` in `web/engine.js` whenever a rule changes. Runs begun under an older number then offer a fresh start.
+- Saves are in localStorage under `packlab5`. If the shape of `S` changes, change `KEY` in `web/ui.js` or convert old saves.
+- The version number is in both `android/app/build.gradle` and `android/build-apk.sh`. Raise both for each release.
+- `android/test-key.jks` (password `android`) is a throwaway. Updates must use the same key to install over the
+  old app. Never use it for a store release.
+- `Main.java` pads the game by the system bars and camera cutout. Check portrait and landscape on a Pixel 9 after edits.
+- `build-apk.sh` compiles against API 23, so newer Android calls need reflection there. Drop that script once Gradle is
+  the only build in use.
+- The Gradle build has never been run: Google's servers were blocked where this project was made.

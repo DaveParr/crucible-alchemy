@@ -6,6 +6,13 @@ history was reconstructed on 2026-12-29 from that chat and the files that surviv
 **Code kept** means the files are in the commit tagged with that version. **Notes only** means the code for that version was
 overwritten by later ones and could not be recovered. Its changes are in the next version whose code was kept.
 
+## 0.8 - 2026-12-28
+
+*Notes only*
+
+- Burning Earth rolls a new maximum from 6 to 13 and rescales the cards, instead of always adding 2.
+- The odds are shown before you burn.
+
 ## 0.7 - 2026-12-28
 
 *Notes only*

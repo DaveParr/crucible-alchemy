@@ -6,6 +6,13 @@ history was reconstructed on 2026-12-29 from that chat and the files that surviv
 **Code kept** means the files are in the commit tagged with that version. **Notes only** means the code for that version was
 overwritten by later ones and could not be recovered. Its changes are in the next version whose code was kept.
 
+## 0.7 - 2026-12-28
+
+*Notes only*
+
+- The first burn of each element on a pack is safe. Repeats risk destroying both packs: 15%, 30%, 45% and so on.
+- Haywire was simulated and parked.
+
 ## 0.6.2 - 2026-12-28
 
 *Notes only*

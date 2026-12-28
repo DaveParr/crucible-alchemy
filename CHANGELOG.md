@@ -6,6 +6,15 @@ history was reconstructed on 2026-12-29 from that chat and the files that surviv
 **Code kept** means the files are in the commit tagged with that version. **Notes only** means the code for that version was
 overwritten by later ones and could not be recovered. Its changes are in the next version whose code was kept.
 
+## 0.10 - 2026-12-28
+
+*Notes only*
+
+- Battle has a fanned hand. Drag a card up to play it, or onto another to fuse or reinforce.
+- Cards keep their place in the hand for the whole turn.
+- Packs show an icon for their curve.
+- Hold, right-click or press I to look inside a pack. A tap picks it up.
+
 ## 0.9.0 - 2026-12-28
 
 *Code kept*

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Checks the Blood rules, then builds dist/garbagetron.wasm and dist/garbagetron-blood.html.
-# Needs Blood 0.0.26, Clang 16+ and wasm-ld: see README.md.
+# Needs Blood 0.0.26, Clang 16+ and wasm-ld: see CLAUDE.md.
 set -euo pipefail
 cd "$(dirname "$0")"
 blood check

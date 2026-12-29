@@ -93,13 +93,17 @@ test('affinity takes 3 packs and can be changed by burning 3 more', () => {
   burn('air');
   assert.equal(r.drones[0].aff, 'air');
 });
-test('a new drone costs 10 packs', () => {
-  const r = rich(12);
-  for (let i = 0; i < 9; i++) E.burnForDrone(r, spare(r));
-  assert.equal(r.drones.length, 1);
-  E.burnForDrone(r, spare(r));
-  assert.equal(r.drones.length, 2);
-  assert.equal(r.packs.length, 5);
+test('new drones cost 5, 10, then 15 packs', () => {
+  const r = rich(40);
+  for (const [i, cost] of [5, 10, 15].entries()) {
+    assert.equal(E.droneCost(r), cost);
+    const before = r.packs.length;
+    for (let n = 1; n < cost; n++) E.burnForDrone(r, spare(r));
+    assert.equal(r.drones.length, i + 1);
+    E.burnForDrone(r, spare(r));
+    assert.equal(r.drones.length, i + 2);
+    assert.equal(before - r.packs.length, cost);
+  }
 });
 test('a win gives 2 packs', () => {
   const r = E.newRun();

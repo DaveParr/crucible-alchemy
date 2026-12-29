@@ -60,6 +60,14 @@ Affinity gives matching cards +50% value, unless the opponent has that element.
 A burn is refused if it would leave too few cards to fly any drone.
 Drones can't be lost. The run ends when the ship's hull reaches 0.
 
+### Only in the Blood version
+
+Each drone draws one card per turn for every pack loaded in it, instead of 4. Asked for by the designer. `hand: 0` in the
+settings means this, and any other number fixes the draw. The comparison tests set both versions to 4.
+
+In 800 runs per plan, changing only this made most plans worse. Saving for a drone fell from 13.1 wins to 4.6 and affinity then
+upgrades from 4.5 to 1.9, while loading every pack rose from 2.6 to 3.4. The simulated player wasn't taught the new rule.
+
 ### Fusions
 
 Every card carries one of five marks: circle, crescent, cross, dart, bar. Marks are separate from elements.
@@ -163,11 +171,13 @@ the first boss 81% of the time. Making that boss tougher is an open question for
 
 ## Watch out for
 
-- The rules exist twice. Change `web/engine.js` and `blood/rules/` together, run `blood/build.sh`, then `npm test`: it plays random
+- The rules exist twice, and differ in one way: see "Only in the Blood version". For anything else, change `web/engine.js` and `blood/rules/` together, run `blood/build.sh`, then `npm test`: it plays random
   runs on both with the same dice and fails on the first difference. `RUNS=300 node --test test/blood.test.js` plays more.
 - Blood has no backward compatibility before 1.0, so `blood/workspace.blood` pins 0.0.26. Install that version with
   `tools/install/install.sh --version 0.0.26` from its repository. It also needs Clang 16+ and `wasm-ld`.
-- `ui.js` stays JavaScript: Blood reaches a web page only through JavaScript.
+- `ui.js` stays JavaScript because the screens are HTML and CSS. Blood has its own interface library, `ui`, with browser and Android
+  hosts, but using it means redrawing every screen, and its browser host is itself JavaScript.
+- The Blood version saves under `packlab5-blood`, since the two versions' rules differ.
 - `test/ui.py` was last updated for v0.9. The battle screen and tapping a pack changed in v0.10, so expect it to need updating.
 - Raise `RULES` in `web/engine.js` whenever a rule changes. Runs begun under an older number then offer a fresh start.
 - Saves are in localStorage under `packlab5`. If the shape of `S` changes, change `KEY` in `web/ui.js` or convert old saves.

@@ -50,6 +50,8 @@ pub struct Ship {
 pub struct Unit {
     di: u64 = 0
     aff: Option<Element> = .None
+    /// Cards it draws each turn.
+    draws: u64 = 0
     plays: u64 = 0
     hand: Vec<Card> = []
     disc: Vec<Card> = []
@@ -132,6 +134,14 @@ priv fn Run.deck(r: Run, drone: u64) -> Vec<Card> {
     deck
 }
 
+/// How many cards a drone draws each turn: one for each pack loaded in it, unless the settings fix it.
+pub fn Run.draws(r: Run, drone: u64) -> u64 {
+    if r.o.hand > 0 { return r.o.hand }
+    let n: u64 = 0
+    for p in r.packs { if p.at == .Some(drone) { n += 1 } }
+    n
+}
+
 pub fn Run.start_fight(r: Run) -> Fight needs { Dice } {
     let f = r.opponent()
     let units: Vec<Unit> = []
@@ -139,7 +149,7 @@ pub fn Run.start_fight(r: Run) -> Fight needs { Dice } {
         if !r.ready(di) { continue }
         let draw = r.deck(di)
         shuffle(mut draw)
-        units.push(Unit { di, aff: r.drones[di].aff, draw })
+        units.push(Unit { di, aff: r.drones[di].aff, draws: r.draws(di), draw })
     }
     let o = r.o.clone()
     if !r.has(.Improvise) { o.improvise = 0 }
@@ -173,7 +183,7 @@ priv fn Fight.new_turn(mut g: Fight) needs { Dice } {
     g.me.spikes = 0
     for u in mut g.units {
         u.plays = g.o.plays
-        u.draw_cards(g.o.hand)
+        u.draw_cards(u.draws)
     }
 }
 
@@ -418,7 +428,8 @@ pub fn Fight.use_jig(mut g: Fight, unit: u64) -> bool needs { Dice } {
     g.units[unit].draw = move draw
     g.units[unit].disc = move disc
     g.units[unit].hand = [all[best].clone(), all[spare].clone()]
-    g.units[unit].draw_cards(g.o.hand.saturating_sub(2))
+    let more = g.units[unit].draws.saturating_sub(2)
+    g.units[unit].draw_cards(more)
     g.jig = false
     g.log = "The jig finds a fusion and Spare Parts."
     true

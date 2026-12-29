@@ -120,7 +120,7 @@ test('affinity boosts matching cards, unless the opponent shares the element', (
   assert.equal(E.valueOn(g, c, { aff: 'fire' }), 4);
 });
 test('each drone draws 4 and plays 2 of its own cards', () => {
-  const g = E.startFight(E.newRun()), u = g.units[0];
+  const g = E.startFight(E.newRun({ hand: 4 })), u = g.units[0];
   g.foe.hp = 999;
   u.hand.forEach(c => (c.fx = 'plate'));
   assert.equal(u.hand.length, 4);
@@ -242,7 +242,7 @@ test('with nothing left to discover, polished opponents pay 2 more packs', () =>
   assert.deepEqual([w.extra, w.packs.length, r.offer.length], [2, 4, 0]);
 });
 test('jig redraws a fusion and Spare Parts once per battle', () => {
-  const r = E.newRun();
+  const r = E.newRun({ hand: 4 });
   r.found.push('improvise', 'jig');
   const g = E.startFight(r), u = g.units[0], total = () => u.hand.length + u.draw.length + u.disc.length;
   u.disc.push(fused(0), { spare: true });

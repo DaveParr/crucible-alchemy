@@ -10,6 +10,8 @@ overwritten by later ones and could not be recovered. Its changes are in the nex
 
 - The rules also exist in Blood, built to WebAssembly, and can be played in `dist/garbagetron-blood.html`. The game itself, the
   Android app and the JavaScript rules are unchanged.
+- In the Blood version only, each drone draws one card per turn for every pack loaded in it, instead of 4. The hangar shows how
+  many, and Tuning can still fix the number.
 
 ## 0.12.0 - 2026-12-28
 

@@ -13,7 +13,7 @@ ${read('ui.js')}
 };
 const bytes = Uint8Array.from(atob('${fs.readFileSync(path.join(dist, 'garbagetron.wasm')).toString('base64')}'), c => c.charCodeAt(0));
 WebAssembly.compile(bytes).then(module => {
-  Object.assign(globalThis, garbagetronBlood(module));
+  Object.assign(globalThis, garbagetronBlood(module), { SAVE_KEY: 'packlab5-blood' });
   screens();
 });`;
 const css = read('style.css').replace(

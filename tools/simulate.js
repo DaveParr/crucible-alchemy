@@ -119,6 +119,21 @@ const drone = (r, max) => {
   for (const s of spares(r)) if (r.drones.length < max) E.burnForDrone(r, s.id);
 };
 const PLANS = {
+  'affinity, then load all': r => {
+    load(r);
+    affinity(r);
+    r.packs.forEach(p => (p.at = 0));
+  },
+  'drones, then share out all': r => {
+    load(r);
+    drone(r, 4);
+    load(r);
+    // Spare packs go to the drone with the fewest
+    for (const p of spares(r)) {
+      const n = r.drones.map((d, i) => E.loaded(r, i).length);
+      p.at = n.indexOf(Math.min(...n));
+    }
+  },
   'load everything': r => r.packs.forEach(p => (p.at = 0)),
   'load best, spend nothing': load,
   'upgrade packs': r => {

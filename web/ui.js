@@ -1,6 +1,7 @@
 {
   const app = document.getElementById('app');
-  const KEY = 'packlab5'; // change this if the shape of S changes
+  // Change this if the shape of S changes. The Blood version has its own, because its rules differ
+  const KEY = window.SAVE_KEY || 'packlab5';
   // r: the run, g: the fight, h: the hangar, sel: the pack opened to look inside, panel: menu or scout
   let S;
   const fresh = o => ({
@@ -213,7 +214,7 @@
     <div class="core" data-drop="core" role="img" aria-label="${dName(pad)} core, ${d.burned.length} of ${r.o.affinity} packs burned">${Array.from({ length: r.o.affinity }, (_, i) => `<i class="${d.burned[i] || ''}">${d.burned[i] ? sym(d.burned[i]) : ''}</i>`).join('')}</div>
     <div class="coreslot">${cor ? tile(cor, { drop: 'core', c: 'small', s: 'position:static' }) : ''}</div>
     <div class="onpad" data-drop="bay">${ps.map(p => tile(p, { pad: 1, drop: 'bay', c: 'mini' })).join('')}</div>
-    <div class="tag"><b class="n">${dName(pad)}</b><span>${d.aff ? EL[d.aff].name : 'No affinity'}</span><span class="${have >= r.o.minCards ? 'good' : 'bad'}">${have} cards<br>needs ${r.o.minCards}</span></div>
+    <div class="tag"><b class="n">${dName(pad)}</b><span>${d.aff ? EL[d.aff].name : 'No affinity'}</span><span class="${have >= r.o.minCards ? 'good' : 'bad'}">${have} cards<br>needs ${r.o.minCards}</span>${r.o.hand ? '' : `<span>Draws ${loaded(r, pad).length}</span>`}</div>
     ${r.drones.length > 1 ? `<button class="swap" data-a="pad:${next}">${dName(next)}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4 17 12 8 20" fill="none" stroke="currentColor" stroke-width="3"/></svg></button>` : ''}
     <button class="cover left" data-a="focus:1" data-drop="circle"><b class="n">Change a pack</b></button>
     <button class="cover right" data-a="focus:2" data-drop="bench"><b class="n">Build a drone</b></button>
@@ -282,7 +283,7 @@
     reward: ['Packs per win', [1, 2, 3, 4]],
     match: ['Affinity bonus %', [25, 50, 75, 100]],
     plays: ['Cards played per drone', [1, 2, 3]],
-    hand: ['Cards drawn per drone', [3, 4, 5, 6]],
+    hand: ['Cards drawn per drone', DEFAULTS.hand ? [3, 4, 5, 6] : [0, 3, 4, 5, 6]], // 0 is one per loaded pack
     boss: ['Rounds per act', [2, 3, 4, 5, 6]],
     improvise: ['Fusions per turn', [1, 2, 3]],
     risk: ['Risk per repeat burn %', [0, 10, 15, 25, 35]],
@@ -329,7 +330,7 @@
     <details ${S.tune ? 'open' : ''}><summary>Tuning</summary><div class="opts">${Object.entries(OPTS)
       .map(
         ([k, [t, v]]) =>
-          `<label>${t}<select id="opt-${k}" data-o="${k}">${v.map(x => `<option ${r.o[k] === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>`,
+          `<label>${t}<select id="opt-${k}" data-o="${k}">${v.map(x => `<option value="${x}" ${r.o[k] === x ? 'selected' : ''}>${k === 'hand' && !x ? 'One per pack' : x}</option>`).join('')}</select></label>`,
       )
       .join('')}</div></details></div>`;
   }

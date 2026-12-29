@@ -1,4 +1,5 @@
 // Plays the same random runs on the JavaScript rules and the Blood rules, with the same dice, and
+// both set to draw 4 cards, and
 // expects the same run, fight, answers and dice rolls after every step.
 // RUNS=2000 node --test test/blood.test.js plays more. SEED=7 starts somewhere else.
 const test = require('node:test'),
@@ -32,12 +33,14 @@ function withDice(roll, fn) {
 }
 // JavaScript leaves out what is false, zero or missing. Blood writes it. The game reads both the same.
 // A Spare Parts card has no number.
+const ONLY_BLOOD = ['rules', 'draws'];
 function plain(x) {
   if (Array.isArray(x)) return x.map(plain);
   if (!x || typeof x !== 'object') return x;
   if (x.spare) return { spare: true };
   const o = {};
-  for (const k of Object.keys(x).sort()) if (x[k] || typeof x[k] === 'string') o[k] = plain(x[k]);
+  for (const k of Object.keys(x).sort())
+    if (!ONLY_BLOOD.includes(k) && (x[k] || typeof x[k] === 'string')) o[k] = plain(x[k]);
   return o;
 }
 function same(js, blood, what) {
@@ -92,7 +95,7 @@ function playRun(seed) {
   const of = (pair, get, name) => ({ pair: name, js: get(pair.js), blood: get(pair.blood) });
   const each = fn => (fn(r.js), fn(r.blood));
 
-  const o = seed % 4 ? Object.fromEntries(Object.entries(SETTINGS).map(([k, v]) => [k, pick(v)])) : {};
+  const o = seed % 4 ? Object.fromEntries(Object.entries(SETTINGS).map(([k, v]) => [k, pick(v)])) : { hand: 4 };
   r = both('newRun', o);
   // Half the runs start with everything found, so that late rules get played too
   if (seed % 2) each(r => r.found.push('improvise', 'jig', 'etch', 'transplant', ...(seed % 3 ? ['weld'] : [])));
@@ -186,8 +189,11 @@ function playRun(seed) {
 }
 
 test('the tables match', () => {
-  for (const k of ['EL', 'ELS', 'MARKS', 'FUSIONS', 'DISCOVERIES', 'DEFAULTS', 'RULES', 'MAX_DRONES', 'EARTH_MAX'])
+  for (const k of ['EL', 'ELS', 'MARKS', 'FUSIONS', 'DISCOVERIES', 'MAX_DRONES', 'EARTH_MAX'])
     assert.deepStrictEqual(BLOOD[k], JS[k], k);
+  // The one rule that differs: drones draw one card per loaded pack in Blood, and 4 in JavaScript
+  assert.deepStrictEqual({ ...BLOOD.DEFAULTS, hand: 4 }, JS.DEFAULTS);
+  assert.equal(BLOOD.DEFAULTS.hand, 0);
   same(JS.FOES, BLOOD.FOES, 'FOES');
   assert.deepStrictEqual(Object.keys(BLOOD.FX), Object.keys(JS.FX));
   for (const k in JS.FX) {

@@ -223,9 +223,9 @@ pub fn Discovery.text(d: Discovery) -> str {
     }
 }
 
-/// Raise this together with `RULES` in `web/engine.js` whenever a rule changes how a run starts or
-/// plays. Runs begun under a lower number offer a fresh start.
-pub const RULES: u64 = 9
+/// Raise this whenever a rule changes how a run starts or plays. Runs begun under a lower number offer
+/// a fresh start. Ahead of `RULES` in `web/engine.js` since drones began to draw by pack.
+pub const RULES: u64 = 10
 pub const MAX_DRONES: u64 = 4
 /// Earth rolls a new maximum in this span: good for low packs, a gamble for high ones, never endless.
 pub const EARTH_MIN: i64 = 6
@@ -246,8 +246,8 @@ pub struct Settings {
     drone: u64 = 5
     /// Packs added to that for every one built after it.
     network: u64 = 5
-    /// Cards each drone draws per turn.
-    hand: u64 = 4
+    /// Cards each drone draws per turn. 0 means one for each pack loaded in it.
+    hand: u64 = 0
     /// Cards each drone plays per turn.
     plays: u64 = 2
     /// Affinity bonus, percent.

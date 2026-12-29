@@ -1,5 +1,6 @@
 // Opens both versions of the game at phone size, deals them the same dice, makes the same random taps in
-// each, and expects the same screen after every tap. Needs Playwright and Chromium. Run from anywhere:
+// each, both set to
+// draw 4 cards, and expects the same screen after every tap. Needs Playwright and Chromium. Run from anywhere:
 //   node tools/compare-ui.js [seed [taps]]
 // SHOTS=folder saves a picture of the Blood version now and then.
 const path = require('path'),
@@ -35,25 +36,33 @@ function dice(a) {
   const buttons = page =>
     page.evaluate(() => [...new Set([...document.querySelectorAll('#app [data-a]:not(:disabled)')].map(b => b.dataset.a))].filter(a => !/^(fresh|ask|keep|menu)$/.test(a)));
   const tap = (page, a) => page.evaluate(a => document.querySelector(`#app [data-a="${a}"]:not(:disabled)`).click(), a);
-  const saved = page => page.evaluate(() => JSON.parse(localStorage.packlab5));
+  const saved = page => page.evaluate(() => JSON.parse(localStorage['packlab5-blood']));
   const choose = dice(seed * 7919),
     pick = a => a[Math.floor(choose() * a.length)];
   let most = 1,
     fights = 0,
     kinds = new Set();
   // Discoveries come late, so start some seeds with them
-  if (seed % 2)
-    for (const page of [js, blood]) {
-      await page.evaluate(() => {
-        const s = JSON.parse(localStorage.packlab5);
-        s.r.found = ['improvise', 'weld', 'jig', 'etch', 'transplant'];
-        s.r.o.hull = 400;
-        s.r.o.foe = 40; // easy opponents, to reach later rounds
-        localStorage.packlab5 = JSON.stringify(s);
-      });
-      await page.reload();
-      await page.waitForSelector('#app > *');
-    }
+  for (const [page, key] of [
+    [js, 'packlab5'],
+    [blood, 'packlab5-blood'],
+  ]) {
+    await page.evaluate(
+      ([key, late]) => {
+        const s = JSON.parse(localStorage[key]);
+        s.r.o.hand = 4;
+        if (late) {
+          s.r.found = ['improvise', 'weld', 'jig', 'etch', 'transplant'];
+          s.r.o.hull = 400;
+          s.r.o.foe = 40; // easy opponents, to reach later rounds
+        }
+        localStorage[key] = JSON.stringify(s);
+      },
+      [key, seed % 2],
+    );
+    await page.reload();
+    await page.waitForSelector('#app > *');
+  }
   for (let n = 0; n < taps; n++) {
     let all = await buttons(js);
     if (!all.length) all = ['fresh']; // the run is over
@@ -74,9 +83,9 @@ function dice(a) {
     if (process.env.SHOTS && n % 25 === 0) await blood.screenshot({ path: `${process.env.SHOTS}/${seed}-${n}.png` });
   }
   console.log(`seed ${seed}: ${taps} taps, ${fights} fights, reached round ${most}, same screens. Tapped: ${[...kinds].join(' ')}`);
-  // Each version can carry on the other's save
+  // The Blood version can carry on a JavaScript save
   const text = await js.evaluate(() => localStorage.packlab5);
-  await blood.evaluate(t => (localStorage.packlab5 = t), text);
+  await blood.evaluate(t => (localStorage['packlab5-blood'] = t.replace(/"rules":\d+/, '"rules":' + RULES)), text);
   await blood.reload();
   await js.reload();
   await blood.waitForSelector('#app > *');

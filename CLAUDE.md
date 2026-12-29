@@ -14,6 +14,10 @@ Original design notes: `docs/design-notes.md`. Treat them as the source of inten
 
 To play, open `web/index.html` in a browser. There is no build step.
 
+## Commits
+
+Use [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/): `type(scope): summary`, such as `feat(drones): ...`, `fix(ui): ...`, `docs: ...`.
+
 ## Layout
 
 - `web/engine.js`: all rules, no DOM. Browser globals, also exported for Node.
@@ -40,7 +44,7 @@ A pack can be loaded into a drone, where it stays and is reusable, or burned for
   on, counting every repeat that pack has taken. It is refused if losing both would leave nothing able to fly.
 - **On a drone's core.** The third pack sets its affinity: the most burned element, or the last one if all three differ. Three
   more change it.
-- **For a new drone.** 10 packs, paid in instalments. It arrives with no affinity. Maximum 4 drones.
+- **For a new drone.** 5 packs for the first, then 10, then 15, paid in instalments. It arrives with no affinity. Maximum 4 drones.
 
 Each drone has its own deck, made of the packs loaded in it, and needs 10 cards to fly. Cards from packs that match its
 affinity count double, so a specialised drone can fly on one untouched pack. Extra packs are allowed. Each turn every
@@ -88,7 +92,7 @@ From act 2, one round per act offers a choice of opponent: a normal one, or a po
 polished one gives a choice of two common discoveries, or 2 extra packs once they have all been found.
 After the first boss, enemies are 10% stronger but grow at half speed (`FUSED`, `EASE`).
 
-**Decided by the designer:** the four uses for a pack, 3 packs for affinity, 10 for a drone, 1 drone and 3 packs at the
+**Decided by the designer:** the four uses for a pack, 3 packs for affinity, 5 for the first new drone and more for each one after, 1 drone and 3 packs at the
 start, 2 packs per win, minimum packs per drone that falls over time, Fire and Air roles.
 
 Also theirs: improvising fuses two cards mid-battle, reinforcing needs a Spare Parts card, failed fusions lose both cards,
@@ -101,13 +105,16 @@ because discoveries were arriving too fast.
 They also asked for repeat burns to be unstable, and chose this version over a hard limit per element. Earth regenerating a
 pack's range, instead of always adding, was their idea too.
 
-**Interpretations by Claude, check with the designer:** "10" for a drone means 10 packs; affinity by majority; each drone
+**Interpretations by Claude, check with the designer:** drone costs are counted in packs; affinity by majority; each drone
 draws and plays only its own cards; hull repairs fully; runs are endless; polished enemies are optional and start in act 2.
 
 **Placeholders Claude made up:** Water and Earth roles, card effects and numbers, cards drawn and played, the match
 bonus, the opponents and how they scale, all names and art.
 
 ## Balance so far (2,000 runs per plan, simple greedy player that always fights polished enemies)
+
+Measured on v0.9, when a new drone cost 10 packs. At 5 packs, 3,000 runs saving for a drone first averaged 12.1 wins and beat
+the first boss 81% of the time. Making that boss tougher is an open question for the designer.
 
 | Plan | Average wins | Beat first boss | More wins after it |
 | --- | --- | --- | --- |
@@ -130,15 +137,14 @@ bonus, the opponents and how they scale, all names and art.
   holding a pack over it. The workbench takes packs as power and builds the new drone piece by piece. Not a forge.
 - Marks, fusions and discoveries stay hidden until the first boss is beaten.
 - Mock-ups are in the Claude design "Garbagetron layout options". Its battle screen, where you drag cards to play them or
-  onto each other to fuse, isn't built yet.
+  onto each other to fuse, was built in v0.10.
 
 ## Not built yet
 
 - Haywire: drones have a power limit, and going over it risks a random card being played. Simulated, then parked by the
   designer. A random card alone is barely a penalty. Playing it free but damaging the hull by its number worked best. Keep
   the 10-card minimum beside it, or decks shrink to about 4 cards
-- A brake on extra drones, noted for later by the designer. Nearly all simulated runs past 20 wins have a second drone,
-  whatever limits upgrades. Ideas: each new drone costs more, or all drones share one pool of actions
+- A further brake on extra drones: all drones sharing one pool of actions. Each new drone already costs more than the last
 - More discoveries. There are only three common ones
 - Bosses with their own moves, and enemies that gain tricks in later rounds
 - Ideas offered for fusions, not agreed: a small trait per symbol, Mercury as a rare circle + crescent + cross fusion, and
@@ -150,10 +156,13 @@ bonus, the opponents and how they scale, all names and art.
 
 ## Watch out for
 
+- `test/ui.py` was last updated for v0.9. The battle screen and tapping a pack changed in v0.10, so expect it to need updating.
 - Raise `RULES` in `web/engine.js` whenever a rule changes. Runs begun under an older number then offer a fresh start.
 - Saves are in localStorage under `packlab5`. If the shape of `S` changes, change `KEY` in `web/ui.js` or convert old saves.
-- The version number is in both `android/app/build.gradle` and `android/build-apk.sh`. Raise both for each release.
-- `android/test-key.jks` (password `android`) is a throwaway. Updates must use the same key to install over the
+- The version number is in `package.json`, `android/app/build.gradle` and `android/build-apk.sh`. Raise all three for each
+  release, add it to `CHANGELOG.md` and tag the commit.
+- `android/test-key.jks` (password `android`) is a throwaway and is not in Git. Copy it into `android/` before building.
+  Updates must use the same key to install over the
   old app. Never use it for a store release.
 - `Main.java` pads the game by the system bars and camera cutout. Check portrait and landscape on a Pixel 9 after edits.
 - `build-apk.sh` compiles against API 23, so newer Android calls need reflection there. Drop that script once Gradle is

@@ -1,0 +1,192 @@
+namespace garbagetron
+
+/// One card. A fused card has `bits`, the two effects it was made from, and its `v` is their total.
+/// In a fight a card also remembers its element, its pack and where in the pack it came from.
+@derive(Eq, Show, std.Json)
+pub struct Card {
+    v: i64 = 0
+    @std.Json(omit_empty: true)
+    fx: Option<Effect> = .None
+    @std.Json(omit_empty: true)
+    mark: Option<Mark> = .None
+    @std.Json(omit_empty: true)
+    el: Option<Element> = .None
+    @std.Json(omit_empty: true)
+    pid: Option<u64> = .None
+    @std.Json(omit_empty: true)
+    src: str = ""
+    @std.Json(omit_empty: true)
+    bits: Vec<Bit> = []
+    @std.Json(omit_empty: true)
+    fusion: Option<Symbol> = .None
+    /// Which of this fight's fusions it is.
+    @std.Json(omit_empty: true)
+    key: Option<u64> = .None
+    /// Reinforced, so it is kept after the battle.
+    solid: bool = false
+    /// A Spare Parts card, which can't be played.
+    spare: bool = false
+}
+
+/// One effect of a card. A plain card has one, a fusion two.
+@derive(Copy, Eq, Show, std.Json)
+pub struct Bit {
+    v: i64 = 0
+    fx: Effect = .Blast
+    @std.Json(omit_empty: true)
+    el: Option<Element> = .None
+    @std.Json(omit_empty: true)
+    pid: Option<u64> = .None
+}
+
+/// The effects a card carries out, in order.
+pub fn Card.effects(c: Card) -> Vec<Bit> {
+    if c.bits.len() > 0 { return c.bits.clone() }
+    let .Some(fx) = c.fx else { return [] }
+    [Bit { v: c.v, fx, el: c.el, pid: c.pid }]
+}
+
+/// A fusion is named after its symbol and both effects, in the order they happen: Copper Pierce Ram,
+/// Iron Twin Blast.
+pub fn Card.title(c: Card) -> str {
+    if c.fusion is .Some(symbol) && c.bits.len() == 2 {
+        let a = c.bits[0].fx.name()
+        let b = c.bits[1].fx.name()
+        return if a == b { "${symbol.name()} Twin $a" } else { "${symbol.name()} $a $b" }
+    }
+    match c.fx {
+        .Some(fx) => fx.name()
+        .None => "Spare Parts"
+    }
+}
+
+@derive(Eq, Show, std.Json)
+pub struct Pack {
+    id: u64 = 0
+    el: Element = .Fire
+    name: str = ""
+    dist: Curve = .Normal
+    min: i64 = 0
+    max: i64 = 0
+    /// The elements burned into it so far.
+    done: Vec<Element> = []
+    cards: Vec<Card> = []
+    /// The drone it is loaded in.
+    at: Option<u64> = .None
+}
+
+/// How likely each number from min to max is.
+pub fn Pack.weights(p: Pack) -> Vec<f64> {
+    let n = (p.max - p.min + 1).to_u64()
+    let out: Vec<f64> = Vec.with_capacity(n)
+    for i in 0..n { out.push(p.dist.at((i.to_f64() + 0.5) / n.to_f64())) }
+    out
+}
+
+pub fn Pack.roll(p: Pack) -> i64 needs { Dice } {
+    let w = p.weights()
+    let sum: f64 = 0.0
+    for x in w { sum += x }
+    let u = Dice.unit() * sum
+    for i in 0..w.len() {
+        u -= w[i]
+        if u <= 0.0 { return p.min + i.to_i64() }
+    }
+    p.max
+}
+
+pub fn Pack.sort(mut p: Pack) {
+    p.cards.sort_by { a, b => a.v.cmp(b.v) }
+}
+
+/// How many cards Fire would burn. It never empties a pack.
+pub fn Pack.burnable(p: Pack) -> u64 {
+    std.num.min(2, p.cards.len().saturating_sub(1))
+}
+
+pub fn make_pack(id: u64, el: Element, move name: str, size: u64, curve: Option<Curve>) -> Pack needs { Dice } {
+    let dist = curve ?? pick(CURVES)
+    let (low, high) = dist.max()
+    let min = below(2).to_i64()
+    let max = low + below((high - low + 1).to_u64()).to_i64()
+    let p = Pack { id, el, name, dist, min, max }
+    let pool: Vec<Effect> = [fx for fx in EFFECTS if fx.element() == el]
+    for _ in 0..size {
+        let v = p.roll()
+        let fx = pick(pool)
+        let mark = pick(MARKS)
+        p.cards.push(Card { v, fx: .Some(fx), mark: .Some(mark) })
+    }
+    p.sort()
+    p
+}
+
+/// The chance that Earth raises or lowers a pack's maximum.
+pub fn earth_odds(max: i64) -> (f64, f64) {
+    let up: i64 = 0
+    let down: i64 = 0
+    for m in EARTH_MIN..=EARTH_MAX {
+        if m > max { up += 1 }
+        if m < max { down += 1 }
+    }
+    let all = (EARTH_MAX - EARTH_MIN + 1).to_f64()
+    (up.to_f64() / all, down.to_f64() / all)
+}
+
+/// Changes every effect in the pack, inside fusions too, then totals the fusions again.
+priv fn Pack.each_effect(mut p: Pack, change: (mut Bit) -> ()) {
+    for i in 0..p.cards.len() {
+        let bits = p.cards[i].effects()
+        for b in mut bits { change(mut b) }
+        if p.cards[i].bits.len() == 0 {
+            if bits.len() == 1 {
+                p.cards[i].v = bits[0].v
+                p.cards[i].fx = .Some(bits[0].fx)
+            }
+        } else {
+            let total: i64 = 0
+            for b in bits { total += b.v }
+            p.cards[i].v = total
+            p.cards[i].bits = move bits
+        }
+    }
+}
+
+/// Burns an element into a pack.
+pub fn Pack.combine(mut p: Pack, el: Element) needs { Dice } {
+    match el {
+        .Fire => {
+            let lost = p.burnable()
+            let left: Vec<Card> = [p.cards[i].clone() for i in lost..p.cards.len()]
+            p.cards = move left
+        }
+        .Air => {
+            let others: Vec<Curve> = [d for d in CURVES if d != p.dist]
+            p.dist = pick(others)
+            let shape = Pack { dist: p.dist, min: p.min, max: p.max }
+            p.each_effect { b => b.v = shape.roll() }
+        }
+        .Water => p.each_effect { b =>
+            let others: Vec<Effect> = [fx for fx in EFFECTS if fx != b.fx]
+            b.fx = pick(others)
+        }
+        .Earth => {
+            let old = p.max
+            p.max = EARTH_MIN + below((EARTH_MAX - EARTH_MIN + 1).to_u64()).to_i64()
+            let new = p.max
+            // Rounds to the nearest whole number, halves up
+            p.each_effect { b => b.v = (2 * b.v * new + old) / (2 * old) }
+        }
+    }
+    p.done.push(el)
+    p.sort()
+}
+
+/// Takes the item at i out of a list, if there is one.
+pub fn take_at<T>(mut xs: Vec<T>, i: u64) -> Option<T> { (try xs.remove(i)).ok() }
+
+pub fn card_count(ps: [Pack]) -> u64 {
+    let n: u64 = 0
+    for p in ps { n += p.cards.len() }
+    n
+}

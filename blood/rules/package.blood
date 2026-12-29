@@ -1,0 +1,5 @@
+/// Every rule of the game. It reaches nothing outside itself: chance comes in through `Dice`.
+Package {
+    name: "garbagetron"
+    caps: []
+}

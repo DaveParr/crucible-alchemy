@@ -6,6 +6,11 @@ history was reconstructed on 2026-12-29 from that chat and the files that surviv
 **Code kept** means the linked commit holds the files for that version. **Notes only** means the code for that version was
 overwritten by later ones and could not be recovered. Its changes are in the next version whose code was kept.
 
+## Unreleased
+
+- The rules also exist in Blood, built to WebAssembly, and can be played in `dist/garbagetron-blood.html`. The game itself, the
+  Android app and the JavaScript rules are unchanged.
+
 ## 0.12.0 - 2026-12-28
 
 *Code kept in [b01947d](https://github.com/DaveParr/crucible-alchemy/tree/b01947d8a12b3d347133af320d112a6e34084150)*

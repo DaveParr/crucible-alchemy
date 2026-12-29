@@ -1,5 +1,6 @@
 const test = require('node:test'), assert = require('node:assert');
-const E = require('../web/engine.js');
+// ENGINE=blood runs the same checks on the Blood rules
+const E = require(process.env.ENGINE === 'blood' ? '../blood/node.js' : '../web/engine.js');
 const pack = (el, vals, fx = 'blast') => ({ id: 1, el, name: 'x', dist: 'normal', min: 0, max: 5, done: [], cards: vals.map(v => ({ v, fx })) });
 const rich = (n, o) => { const r = E.newRun(o); for (let i = 0; i < n; i++) E.gainPack(r); return r; };
 const spare = r => r.packs.find(p => p.at === null).id;

@@ -1,6 +1,7 @@
 // Plays whole runs with different spending plans. Usage: npm run sim [-- runs [option=value ...]]
 // e.g. npm run sim -- 300 drone=6 foe=120. Add noimprovise to play without fusing.
-const E = require('../web/engine.js');
+// ENGINE=blood runs the same checks on the Blood rules
+const E = require(process.env.ENGINE === 'blood' ? '../blood/node.js' : '../web/engine.js');
 const [n, ...opts] = process.argv.slice(2).filter(x => !['noimprovise', 'nopolish'].includes(x));
 const N = +n || 200,
   OPTS = Object.fromEntries(opts.map(x => x.split('=')).map(([k, v]) => [k, +v]));

@@ -1,0 +1,485 @@
+namespace garbagetron
+
+/// Bosses are this much stronger, and polished opponents this much.
+const BOSS: f64 = 1.3
+const POLISHED: f64 = 1.2
+/// After the first boss, offsets the power that fusions add. Growth also slows then, to leave time to
+/// use discoveries.
+const FUSED: f64 = 1.1
+const EASE: f64 = 0.5
+
+/// The opponent waiting in the next round.
+@derive(Eq, Show, std.Json)
+pub struct Opponent {
+    fi: u64 = 0
+    n: str = ""
+    boss: bool = false
+    hard: bool = false
+    hp: i64 = 0
+    m: Vec<Move> = []
+}
+
+/// The opponent during a fight.
+@derive(Eq, Show, std.Json)
+pub struct Foe {
+    n: str = ""
+    boss: bool = false
+    hard: bool = false
+    hp: i64 = 0
+    max: i64 = 0
+    m: Vec<Move> = []
+    /// Shield, corrosion and jam.
+    sh: i64 = 0
+    cor: i64 = 0
+    jam: i64 = 0
+}
+
+/// The player's ship during a fight.
+@derive(Copy, Eq, Show, std.Json)
+pub struct Ship {
+    hp: i64 = 0
+    max: i64 = 0
+    sh: i64 = 0
+    leak: i64 = 0
+    spikes: i64 = 0
+    expose: i64 = 0
+}
+
+/// A drone in a fight, with its own deck.
+@derive(Eq, Show, std.Json)
+pub struct Unit {
+    di: u64 = 0
+    aff: Option<Element> = .None
+    plays: u64 = 0
+    hand: Vec<Card> = []
+    disc: Vec<Card> = []
+    draw: Vec<Card> = []
+}
+
+/// A fusion made in this fight, and the two cards it used.
+@derive(Eq, Show, std.Json)
+pub struct Fusion {
+    card: Card = Card {}
+    src: Vec<str> = []
+    solid: bool = false
+}
+
+/// How a fight ended. Empty while it goes on.
+pub const GOING: str = ""
+pub const WIN: str = "win"
+pub const LOSE: str = "lose"
+
+@derive(Eq, Show, std.Json)
+pub struct Fight {
+    /// The opponent's faction.
+    fi: u64 = 0
+    o: Settings = Settings {}
+    /// Still to use this fight.
+    jig: bool = false
+    units: Vec<Unit> = []
+    turn: u64 = 0
+    log: str = ""
+    /// How much each pack did, by id.
+    by: Map<str, i64> = Map.new()
+    over: str = GOING
+    fusions: Vec<Fusion> = []
+    /// Fusions made this turn.
+    improvised: u64 = 0
+    foe: Foe = Foe {}
+    me: Ship = Ship {}
+}
+
+/// Opponents grow slowly at first, then faster, to keep up with extra drones.
+priv fn grow_hull(x: f64) -> f64 { 1.0 + 0.12 * x + 0.012 * x * x }
+priv fn grow_attack(x: f64) -> f64 { 1.0 + 0.08 * x + 0.005 * x * x }
+
+priv fn scale(n: i64, by: f64) -> i64 { (n.to_f64() * by + 0.5).floor().to_i64() }
+
+pub fn Run.opponent(r: Run) -> Opponent {
+    let fi = (if r.hard { r.rare } else { r.foe }) ?? 0
+    let f = faction(fi)
+    let boss = r.is_boss()
+    let gate = r.o.boss - 1
+    let step = r.round - 1
+    let past = step > gate
+    let x = if past { gate.to_f64() + (step - gate).to_f64() * EASE } else { step.to_f64() }
+    let k = r.o.foe.to_f64() / 100.0 * (if past { FUSED } else { 1.0 }) * (if boss { BOSS } else if r.hard { POLISHED } else { 1.0 })
+    let hull = k * grow_hull(x)
+    let attack = k * grow_attack(x)
+    Opponent {
+        fi
+        n: "${if r.hard { "Polished " } else { "" }}${f.n}${if boss { " flagship" } else { "" }}"
+        boss
+        hard: r.hard
+        hp: scale(f.hp, hull)
+        m: [Move { a: scale(m.a, attack), s: scale(m.s, attack), l: scale(m.l, attack), charge: m.charge } for m in f.m]
+    }
+}
+
+/// The cards of every pack loaded in a drone, as it takes them into a fight.
+priv fn Run.deck(r: Run, drone: u64) -> Vec<Card> {
+    let deck: Vec<Card> = []
+    for p in r.packs {
+        if p.at != .Some(drone) { continue }
+        for i in 0..p.cards.len() {
+            let c = p.cards[i].clone()
+            c.el = .Some(p.el)
+            c.pid = .Some(p.id)
+            c.src = "${p.id}:$i"
+            deck.push(move c)
+        }
+    }
+    deck
+}
+
+pub fn Run.start_fight(r: Run) -> Fight needs { Dice } {
+    let f = r.opponent()
+    let units: Vec<Unit> = []
+    for di in 0..r.drones.len() {
+        if !r.ready(di) { continue }
+        let draw = r.deck(di)
+        shuffle(mut draw)
+        units.push(Unit { di, aff: r.drones[di].aff, draw })
+    }
+    let o = r.o.clone()
+    if !r.has(.Improvise) { o.improvise = 0 }
+    let g = Fight {
+        fi: f.fi
+        o: move o
+        jig: r.has(.Jig)
+        units
+        foe: Foe { n: f.n.clone(), boss: f.boss, hard: f.hard, hp: f.hp, max: f.hp, m: f.m.clone() }
+        me: Ship { hp: r.o.hull, max: r.o.hull }
+    }
+    g.new_turn()
+    g
+}
+
+pub fn Unit.draw_cards(mut u: Unit, n: u64) needs { Dice } {
+    for _ in 0..n {
+        if u.draw.len() == 0 {
+            u.draw = std.mem.take(mut u.disc)
+            shuffle(mut u.draw)
+        }
+        let .Some(c) = (try u.draw.pop()).ok() else { return }
+        u.hand.push(move c)
+    }
+}
+
+priv fn Fight.new_turn(mut g: Fight) needs { Dice } {
+    g.turn += 1
+    g.improvised = 0
+    g.me.sh = 0
+    g.me.spikes = 0
+    for u in mut g.units {
+        u.plays = g.o.plays
+        u.draw_cards(g.o.hand)
+    }
+}
+
+/// What the opponent will do this turn.
+pub fn Fight.next_move(g: Fight) -> Move { g.foe.m[(g.turn - 1) % 4] }
+
+/// Extra attack that stops fights dragging on.
+pub fn Fight.anger(g: Fight) -> i64 { 3 * ((g.turn - 1) / 4).to_i64() }
+
+/// Affinity helps matching cards, unless the opponent has that element.
+pub fn matches(fi: u64, el: Option<Element>, aff: Option<Element>) -> bool {
+    let .Some(e) = el else { return false }
+    aff == .Some(e) && faction(fi).el != e
+}
+
+pub fn Fight.value_on(g: Fight, v: i64, el: Option<Element>, aff: Option<Element>) -> i64 {
+    if matches(g.fi, el, aff) { (v * (100 + g.o.match_bonus) + 99) / 100 } else { v }
+}
+
+/// What a card would do in this drone's hands.
+pub fn Fight.describe(g: Fight, c: Card, aff: Option<Element>) -> Vec<str> {
+    [b.fx.text(g.value_on(b.v, b.el, aff)) for b in c.effects()]
+}
+
+/// Damage from a card, which uses up Expose.
+priv fn Fight.hurt(mut g: Fight, n: i64, pierce: bool) -> i64 {
+    let all = n + g.me.expose
+    g.me.expose = 0
+    g.raw(all, pierce)
+}
+
+priv fn Fight.raw(mut g: Fight, damage: i64, pierce: bool) -> i64 {
+    let n = damage
+    if !pierce {
+        let blocked = std.num.min(n, g.foe.sh)
+        g.foe.sh -= blocked
+        n -= blocked
+    }
+    n = std.num.min(n, g.foe.hp)
+    g.foe.hp -= n
+    n
+}
+
+priv fn Fight.heal(mut g: Fight, most: i64) -> i64 {
+    let n = std.num.min(most, g.me.max - g.me.hp)
+    g.me.hp += n
+    n
+}
+
+/// Carries out one effect. Returns how much it did.
+priv fn Fight.effect(mut g: Fight, unit: u64, b: Bit) -> i64 needs { Dice } {
+    let v = g.value_on(b.v, b.el, g.units[unit].aff)
+    let h = half(v)
+    match b.fx {
+        .Blast => g.hurt(v + 2, false)
+        .Pierce => g.hurt(v, true)
+        .Overload => {
+            let s = g.hurt(2 * v, false)
+            g.me.hp -= 3
+            s
+        }
+        .Corrode => {
+            g.foe.cor += h + 1
+            h + 1
+        }
+        .Jam => {
+            g.foe.jam += v + 2
+            v + 2
+        }
+        .Expose => {
+            g.me.expose += v + 3
+            v + 3
+        }
+        .Repair => g.heal(v + 1)
+        .Siphon => {
+            let s = g.hurt(h + 1, false)
+            s + g.heal(h)
+        }
+        .Recycle => {
+            g.me.sh += h + 1
+            g.units[unit].draw_cards(2)
+            h + 1
+        }
+        .Plate => {
+            g.me.sh += v + 3
+            v + 3
+        }
+        .Ram => g.hurt(h + g.me.sh, false)
+        .Spikes => {
+            g.me.sh += h + 1
+            g.me.spikes += v
+            h + 1
+        }
+    }
+}
+
+priv fn Fight.resolve(mut g: Fight, unit: u64, move c: Card) needs { Dice } {
+    let text = std.text.join(g.describe(c, g.units[unit].aff), ". ")
+    g.log = "${c.title()}. $text."
+    for b in c.effects() {
+        if g.over != GOING { break }
+        let did = g.effect(unit, b)
+        let from = if b.pid.is_some() { b.pid } else { c.pid }
+        if from is .Some(pid) {
+            let key = "$pid"
+            let sum = (g.by.lookup(key) ?? 0) + did
+            g.by.insert(move key, sum)
+        }
+        g.check()
+    }
+    g.units[unit].disc.push(move c)
+}
+
+/// Whether this drone can still act.
+priv fn Fight.can_act(g: Fight, unit: u64) -> bool {
+    g.over == GOING && unit < g.units.len() && g.units[unit].plays > 0
+}
+
+pub fn Fight.play(mut g: Fight, unit: u64, i: u64) -> bool needs { Dice } {
+    if !g.can_act(unit) || i >= g.units[unit].hand.len() || g.units[unit].hand[i].spare { return false }
+    let .Some(c) = take_at(mut g.units[unit].hand, i) else { return false }
+    g.units[unit].plays -= 1
+    g.resolve(unit, move c)
+    true
+}
+
+// ---- Improvise and reinforce ----
+
+/// The symbol two different cards would make.
+pub fn fuses(a: Card, b: Card) -> Option<Symbol> {
+    let .Some(x) = a.mark else { return .None }
+    let .Some(y) = b.mark else { return .None }
+    fusion_of(x, y)
+}
+
+pub fn Fight.can_improvise(g: Fight, u: Unit) -> bool {
+    if g.over != GOING || u.plays == 0 || g.improvised >= g.o.improvise { return false }
+    for i in 0..u.hand.len() {
+        for j in i + 1..u.hand.len() { if fuses(u.hand[i], u.hand[j]).is_some() { return true } }
+    }
+    false
+}
+
+pub fn fuse(a: Card, b: Card) -> Card {
+    let bits: Vec<Bit> = a.effects()
+    for x in b.effects() { bits.push(x) }
+    Card { v: a.v + b.v, fx: a.fx, el: a.el, pid: a.pid, bits, fusion: fuses(a, b) }
+}
+
+/// Merges two cards for one action and plays both effects. Shuffles in a Spare Parts card.
+pub fn Fight.improvise(mut g: Fight, unit: u64, i: u64, j: u64) -> bool needs { Dice } {
+    if !g.can_act(unit) || g.improvised >= g.o.improvise { return false }
+    let n = g.units[unit].hand.len()
+    if i == j || i >= n || j >= n { return false }
+    let a = g.units[unit].hand[i].clone()
+    let b = g.units[unit].hand[j].clone()
+    if fuses(a, b).is_none() { return false }
+    let c = fuse(a, b)
+    c.key = .Some(g.fusions.len())
+    g.fusions.push(Fusion { card: c.clone(), src: [a.src.clone(), b.src.clone()] })
+    let _ = take_at(mut g.units[unit].hand, std.num.max(i, j))
+    let _ = take_at(mut g.units[unit].hand, std.num.min(i, j))
+    g.units[unit].plays -= 1
+    g.improvised += 1
+    g.resolve(unit, move c)
+    g.units[unit].disc.push(Card { spare: true })
+    true
+}
+
+/// A fusion that will be lost after the battle.
+pub fn Card.loose(c: Card) -> bool { c.bits.len() > 0 && !c.solid }
+
+priv fn spare_at(cards: [Card]) -> Option<u64> {
+    for i in 0..cards.len() { if cards[i].spare { return .Some(i) } }
+    .None
+}
+
+pub fn Fight.can_reinforce(g: Fight, u: Unit, c: Card) -> bool {
+    g.over == GOING && u.plays > 0 && c.loose() && spare_at(u.hand).is_some()
+}
+
+/// Uses up a Spare Parts card and an action to keep a fusion for good.
+pub fn Fight.reinforce(mut g: Fight, unit: u64, i: u64) -> bool {
+    if unit >= g.units.len() || i >= g.units[unit].hand.len() { return false }
+    if !g.can_reinforce(g.units[unit], g.units[unit].hand[i]) { return false }
+    let .Some(spare) = spare_at(g.units[unit].hand) else { return false }
+    let name = g.units[unit].hand[i].title()
+    g.units[unit].hand[i].solid = true
+    if g.units[unit].hand[i].key is .Some(key) {
+        if key < g.fusions.len() {
+            g.fusions[key].solid = true
+            g.fusions[key].card.solid = true
+        }
+    }
+    let _ = take_at(mut g.units[unit].hand, spare)
+    g.units[unit].plays -= 1
+    g.log = "$name is reinforced. You keep it after the battle."
+    true
+}
+
+/// The drone's whole deck: cards to draw, then used ones, then its hand.
+priv fn Unit.all(u: Unit) -> Vec<Card> {
+    let all = u.draw.clone()
+    for c in u.disc { all.push(c.clone()) }
+    for c in u.hand { all.push(c.clone()) }
+    all
+}
+
+/// The best loose fusion.
+priv fn best_loose(cards: [Card]) -> Option<u64> {
+    let best: Option<u64> = .None
+    let top: i64 = 0
+    for i in 0..cards.len() {
+        if cards[i].loose() && (best.is_none() || cards[i].v > top) {
+            best = .Some(i)
+            top = cards[i].v
+        }
+    }
+    best
+}
+
+pub fn Fight.can_jig(g: Fight, u: Unit) -> bool {
+    if g.over != GOING || !g.jig || u.plays == 0 { return false }
+    if spare_at(u.hand).is_some() && best_loose(u.hand).is_some() { return false }
+    let all = u.all()
+    spare_at(all).is_some() && best_loose(all).is_some()
+}
+
+/// Jig: swaps the hand for a new one that holds the best loose fusion and Spare Parts.
+pub fn Fight.use_jig(mut g: Fight, unit: u64) -> bool needs { Dice } {
+    if unit >= g.units.len() || !g.can_jig(g.units[unit]) { return false }
+    let all = g.units[unit].all()
+    let .Some(best) = best_loose(all) else { return false }
+    let .Some(spare) = spare_at(all) else { return false }
+    let undrawn = g.units[unit].draw.len()
+    let draw: Vec<Card> = []
+    let disc: Vec<Card> = []
+    for i in 0..all.len() {
+        if i == best || i == spare { continue }
+        if i < undrawn { draw.push(all[i].clone()) } else { disc.push(all[i].clone()) }
+    }
+    g.units[unit].draw = move draw
+    g.units[unit].disc = move disc
+    g.units[unit].hand = [all[best].clone(), all[spare].clone()]
+    g.units[unit].draw_cards(g.o.hand.saturating_sub(2))
+    g.jig = false
+    g.log = "The jig finds a fusion and Spare Parts."
+    true
+}
+
+priv fn Fight.check(mut g: Fight) {
+    if g.foe.hp <= 0 {
+        g.foe.hp = 0
+        g.over = WIN
+    } else if g.me.hp <= 0 {
+        g.me.hp = 0
+        g.over = LOSE
+    }
+}
+
+pub fn Fight.end_turn(mut g: Fight) needs { Dice } {
+    if g.over != GOING { return }
+    let k = g.next_move()
+    let name = g.foe.n.clone()
+    let log: Vec<str> = []
+    for u in mut g.units {
+        let hand = std.mem.take(mut u.hand)
+        u.disc.append_move(move hand)
+    }
+    g.foe.sh = 0
+    if g.foe.cor > 0 {
+        let did = g.raw(g.foe.cor, true)
+        log.push("Corrosion deals $did")
+        g.foe.cor -= 1
+    }
+    g.check()
+    if g.over == GOING {
+        if k.s > 0 {
+            g.foe.sh += k.s
+            log.push("$name gains ${k.s} shield")
+        }
+        if k.charge > 0 { log.push("$name charges its cannon") }
+        if k.a > 0 {
+            let a = std.num.max(0, k.a + g.anger() - g.foe.jam)
+            let blocked = std.num.min(a, g.me.sh)
+            g.foe.jam = 0
+            g.me.sh -= blocked
+            g.me.hp -= a - blocked
+            log.push("Attack for $a, $blocked blocked")
+            if g.me.spikes > 0 {
+                let did = g.raw(g.me.spikes, false)
+                log.push("spikes deal $did back")
+            }
+        }
+        g.check()
+        if g.over == GOING && g.me.leak > 0 {
+            g.me.hp -= g.me.leak
+            log.push("you leak ${g.me.leak} hull")
+            g.me.leak -= 1
+        }
+        if k.l > 0 {
+            g.me.leak += k.l
+            log.push("${k.l} leak added")
+        }
+        g.check()
+    }
+    g.log = "${std.text.join(log, ". ")}."
+    if g.over == GOING { g.new_turn() }
+}

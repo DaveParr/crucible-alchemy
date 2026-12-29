@@ -1,0 +1,82 @@
+namespace garbagetron
+
+/// Loads every pack into the first drone and starts a fight.
+priv fn first_fight(mut r: Run) -> Fight needs { Dice } {
+    for p in mut r.packs { p.at = .Some(0) }
+    r.start_fight()
+}
+
+test "a run starts with three different packs, one of them Fire" (seed: u64) {
+    provide { Dice.Seeded(seed) } {
+        let r = new_run(Settings {})
+        assert r.packs.len() == 3
+        let fire: u64 = 0
+        for p in r.packs {
+            if p.el == .Fire { fire += 1 }
+            assert p.dist == .Normal
+            assert p.cards.len() == 5
+        }
+        assert fire == 1
+        assert r.can_fly()
+    }
+}
+
+test "fire never empties a pack" (seed: u64) {
+    provide { Dice.Seeded(seed) } {
+        let p = make_pack(0, .Air, "Vent tangle", 5, .None)
+        for _ in 0..6 { p.combine(.Fire) }
+        assert p.cards.len() == 1
+    }
+}
+
+test "numbers stay in range on every curve" (seed: u64) {
+    provide { Dice.Seeded(seed) } {
+        for curve in CURVES {
+            let p = make_pack(0, .Water, "Sump tin", 30, .Some(curve))
+            for c in p.cards { assert c.v >= p.min && c.v <= p.max }
+        }
+    }
+}
+
+test "the first burn of an element is safe, and a failed repeat loses both packs" {
+    provide { Dice.Always(0.1) } {
+        let r = new_run(Settings {})
+        for _ in 0..3 { let _ = r.gain_pack(.Some(.Air), .None) }
+        let target = r.packs[0].id
+        assert r.burn_on_pack(3, target) == .Done
+        assert r.risk_of(4, target) == 0.15
+        assert r.burn_on_pack(4, target) == .Lost
+        assert r.packs.len() == 3
+        assert r.find(target).is_none()
+    }
+}
+
+test "a burn that would ground the run is refused" {
+    provide { Dice.Seeded(3) } {
+        let r = new_run(Settings {})
+        assert r.burn_for_drone(0)
+        assert !r.burn_for_drone(1)
+    }
+}
+
+test "fusions are named after the symbol and both effects, in order" {
+    let a = Card { v: 3, fx: .Some(.Pierce), mark: .Some(.Circle) }
+    let b = Card { v: 4, fx: .Some(.Ram), mark: .Some(.Cross) }
+    assert fuse(a, b).title() == "Copper Pierce Ram"
+    assert fuse(b, a).title() == "Copper Ram Pierce"
+    assert fuse(a, b).v == 7
+}
+
+test "every card is somewhere, every turn" (seed: u64) {
+    provide { Dice.Seeded(seed) } {
+        let r = new_run(Settings {})
+        let g = first_fight(mut r)
+        while g.over == GOING && g.turn < 40 {
+            let _ = g.play(0, 0)
+            let u = g.units[0].clone()
+            assert u.hand.len() + u.draw.len() + u.disc.len() == 15
+            g.end_turn()
+        }
+        assert g.over != GOING
+    }
+}

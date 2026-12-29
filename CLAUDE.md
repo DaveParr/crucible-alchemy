@@ -8,6 +8,9 @@ Original design notes: `docs/design-notes.md`. Treat them as the source of inten
 - `npm test`: rules tests (Node 20+, no dependencies to install)
 - `npm run sim`: how far whole runs get with different spending plans
 - `npm run bundle`: single-file web version in `dist/garbagetron.html`
+- `blood/build.sh`: checks and tests the Blood rules, then builds `dist/garbagetron.wasm` and `dist/garbagetron-blood.html`
+- `ENGINE=blood npm test`, `ENGINE=blood npm run sim -- 20`: the same tests and simulator on the Blood rules
+- `node tools/compare-ui.js 3 500`: taps through both versions side by side and compares the screens (Playwright)
 - `python3 test/ui.py`: click-through at phone size (Playwright and Chrome)
 - `android/build-apk.sh`: signed APK in `dist/` on Ubuntu/Debian, no Google downloads
 - `cd android && ./gradlew assembleRelease`: same app through the normal Android toolchain
@@ -27,6 +30,10 @@ Use [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/): `typ
   - `drop(id, to)` handles both dragging and tapping. The page is never redrawn during a drag, because removing the touched
     element ends the touch.
 - `web/style.css`, `web/fonts/`: look and bundled fonts.
+- `blood/`: the same rules in [Blood](https://github.com/anomalyco/blood), a pre-alpha language. The JavaScript rules are still
+  the ones the game and the Android app ship.
+  - `rules/`: every rule, with native tests. `web/`: the module's single JSON entry point.
+  - `host.js`: puts the module behind the same functions as `web/engine.js`, so `ui.js` runs unchanged on either.
 - `android/`: a WebView wrapper that ships `web/` as its assets.
 
 ## Rules
@@ -156,6 +163,11 @@ the first boss 81% of the time. Making that boss tougher is an open question for
 
 ## Watch out for
 
+- The rules exist twice. Change `web/engine.js` and `blood/rules/` together, run `blood/build.sh`, then `npm test`: it plays random
+  runs on both with the same dice and fails on the first difference. `RUNS=300 node --test test/blood.test.js` plays more.
+- Blood has no backward compatibility before 1.0, so `blood/workspace.blood` pins 0.0.26. Install that version with
+  `tools/install/install.sh --version 0.0.26` from its repository. It also needs Clang 16+ and `wasm-ld`.
+- `ui.js` stays JavaScript: Blood reaches a web page only through JavaScript.
 - `test/ui.py` was last updated for v0.9. The battle screen and tapping a pack changed in v0.10, so expect it to need updating.
 - Raise `RULES` in `web/engine.js` whenever a rule changes. Runs begun under an older number then offer a fresh start.
 - Saves are in localStorage under `packlab5`. If the shape of `S` changes, change `KEY` in `web/ui.js` or convert old saves.

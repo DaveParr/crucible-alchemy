@@ -1,0 +1,6 @@
+/// Garbagetron's rules in Blood. `web` builds them as one WebAssembly module, and `host.js` puts that
+/// behind the same functions as `web/engine.js`, so the same screens and tests run on either.
+Workspace {
+    members: ["rules", "web"]
+    toolchain: "0.0.26"
+}

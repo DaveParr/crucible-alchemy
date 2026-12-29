@@ -224,7 +224,7 @@ pub fn Discovery.text(d: Discovery) -> str {
 }
 
 /// Raise this whenever a rule changes how a run starts or plays. Runs begun under a lower number offer
-/// a fresh start. Ahead of `RULES` in `web/engine.js` since drones began to draw by pack.
+/// a fresh start.
 pub const RULES: u64 = 10
 pub const MAX_DRONES: u64 = 4
 /// Earth rolls a new maximum in this span: good for low packs, a gamble for high ones, never endless.

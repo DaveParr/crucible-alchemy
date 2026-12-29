@@ -7,8 +7,8 @@ android {
         applicationId 'com.garbagetron.packlab'
         minSdk 24
         targetSdk 34
-        versionCode 16       // keep in step with build-apk.sh
-        versionName '0.12'
+        versionCode 17       // keep in step with build-apk.sh
+        versionName '0.13'
     }
     sourceSets.main.assets.srcDirs = ['../../web']
     signingConfigs {

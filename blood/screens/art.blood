@@ -1,0 +1,75 @@
+namespace garbagetron.screens
+
+/// Marks and the fused symbols, drawn as strokes in a 24 by 24 box.
+pub fn mark_path(m: garbagetron.Mark) -> str {
+    match m {
+        .Circle => "<circle cx='12' cy='12' r='8'/>"
+        .Crescent => "<path d='M3 7A9 9 0 0 0 21 7'/>"
+        .Cross => "<path d='M12 3V21M3 12H21'/>"
+        .Dart => "<path d='M4 20 19 5M10 5H19V14'/>"
+        .Bar => "<path d='M3 12H21'/>"
+    }
+}
+
+pub fn symbol_path(s: garbagetron.Symbol) -> str {
+    match s {
+        .Copper => "<circle cx='12' cy='7.5' r='5.5'/><path d='M12 13V22.5M7.5 18H16.5'/>"
+        .Iron => "<circle cx='9' cy='15' r='6'/><path d='M13.5 10.5 21 3M15 3H21V9'/>"
+        .Salt => "<circle cx='12' cy='12' r='9'/><path d='M3 12H21'/>"
+        .Congelation => "<circle cx='12' cy='15.5' r='6.5'/><path d='M4 2A8 7 0 0 0 20 2'/>"
+        .Lead => "<path d='M8 2V17M4 6H12M8 12C11 6 19 8 17 14 16 18 13 18 15 22'/>"
+    }
+}
+
+/// The player's ship.
+pub const SHIP: str = "<path d='M22 92Q40 48 104 42L168 56Q202 68 208 92L190 112H46Z' fill='#c9b6d4'/><path d='M46 112 22 92H208L190 112Z' fill='#7d6590'/><path d='M104 42 118 22H146L160 54Z' fill='#8ff0c4'/><path d='M132 22H146L160 54 140 50Z' fill='#55b991'/><path d='M58 66 98 58 102 88 56 90Z' fill='#ef5a3c'/><path d='M62 70 66 86M94 64 98 84' stroke='#fff8' stroke-width='2' stroke-dasharray='3 4'/><rect x='118' y='66' width='40' height='22' rx='3' fill='#f2c230'/><path d='M124 72H152M124 80H144' stroke='#251a2f' stroke-width='3'/><rect x='6' y='76' width='22' height='26' rx='4' fill='#554066'/><path d='M6 80-22 89 6 98Z' fill='#f2c230'/><path d='M178 66 200 40' stroke='#d3c4dc' stroke-width='4'/><circle cx='201' cy='38' r='5' fill='#ef5a3c'/>"
+
+/// Each faction's ship.
+pub fn foe_path(faction: u64) -> str {
+    match faction {
+        0 => "<path d='M80 6Q108 40 96 60 124 54 132 30 152 80 116 118H44Q8 80 28 30 38 56 62 58 52 34 80 6Z' fill='#ef5a3c'/><path d='M80 6Q108 40 96 60 124 54 132 30 152 80 116 118H80Z' fill='#b93426'/><path d='M80 50Q102 78 92 106H68Q58 78 80 50Z' fill='#f2c230'/><circle cx='80' cy='88' r='9' fill='#251a2f'/><path d='M40 118H120L110 128H50Z' fill='#251a2f'/>"
+        1 => "<path d='M24 40 58 14H108L140 44 132 108 90 124H50L20 100Z' fill='#62b266'/><path d='M108 14 140 44 132 108 90 124 84 60Z' fill='#3c7a45'/><path d='M24 40 84 60 108 14M84 60 50 124' stroke='#251a2f' stroke-width='3' fill='none'/><rect x='38' y='66' width='34' height='12' fill='#251a2f'/><rect x='50' y='68' width='10' height='8' fill='#f2c230'/><path d='M4 66 22 56V88L4 94ZM156 60 138 56V88L156 92Z' fill='#a58fb3'/>"
+        _ => "<path d='M80 10C132 10 142 58 128 74H32C18 58 28 10 80 10Z' fill='#f2c230'/><path d='M80 10C132 10 142 58 128 74H80Z' fill='#c69413'/><path d='M42 74Q30 98 46 122M66 74Q78 100 64 126M94 74Q82 98 98 124M118 74Q132 98 114 120' stroke='#f6e3a1' stroke-width='7' fill='none' stroke-linecap='round'/><circle cx='62' cy='48' r='9' fill='#251a2f'/><circle cx='96' cy='48' r='9' fill='#251a2f'/><path d='M26 74H134' stroke='#251a2f' stroke-width='6'/>"
+    }
+}
+
+/// Added to a boss.
+pub const FLAGSHIP: str = "<path d='M2 74H26V84H2ZM134 74H158V84H134Z' fill='#d3c4dc'/><path d='M14 60H30V98H14ZM130 60H146V98H130Z' fill='#554066'/><path d='M62 10 66-6 74 4 80-10 86 4 94-6 98 10Z' fill='#8ff0c4'/>"
+
+/// Added to a polished opponent.
+pub const POLISH: str = "<path d='M30 8 34 20 46 24 34 28 30 40 26 28 14 24 26 20ZM132 78 135 88 145 91 135 94 132 104 129 94 119 91 129 88Z' fill='#fff'/><path d='M52 96Q44 70 58 44' stroke='#fff' stroke-width='6' stroke-linecap='round' fill='none' opacity='.75'/>"
+
+/// A drone in a fight. Its colour comes from the CSS variable --c.
+pub const DRONE: str = "<path d='M20 20H100M28 20V34M92 20V34' stroke='#a58fb3' stroke-width='5'/><ellipse cx='22' cy='17' rx='20' ry='4' fill='#d3c4dc'/><ellipse cx='98' cy='17' rx='20' ry='4' fill='#d3c4dc'/><path d='M26 32Q60 14 94 32L86 58Q60 68 34 58Z' fill='var(--c)'/><path d='M60 23Q82 24 94 32L86 58Q74 64 60 65Z' fill='#0003'/><rect x='38' y='34' width='44' height='17' rx='8' fill='#251a2f'/><circle cx='51' cy='42' r='5' fill='#8ff0c4'/><circle cx='69' cy='42' r='5' fill='#8ff0c4'/><path d='M30 36 24 50M92 38 99 52' stroke='#d3c4dc' stroke-width='4'/>"
+
+/// The Spare Parts card's picture.
+pub const NUT: str = "<svg class='nut' viewBox='0 0 48 48' aria-hidden='true'><path d='M24 4 41 14V34L24 44 7 34V14Z' fill='#a58fb3'/><path d='M24 4 41 14V34L24 44Z' fill='#7d6590'/><circle cx='24' cy='24' r='9' fill='#33263f'/></svg>"
+
+/// The new drone's ten pieces and their colours, in the order they are built.
+pub const PARTS: [(str, str); 10] = [
+    ("M20 18H100V22H20Z", "#a58fb3"),
+    ("M26 32Q42 24 60 23V65Q46 64 34 58Z", "#a58fb3"),
+    ("M60 23Q82 24 94 32L86 58Q74 64 60 65Z", "#7d6590"),
+    ("M26 22H31V34H26Z", "#a58fb3"),
+    ("M89 22H94V34H89Z", "#a58fb3"),
+    ("M2 17Q22 9 42 17 22 25 2 17Z", "#d3c4dc"),
+    ("M78 17Q98 9 118 17 98 25 78 17Z", "#d3c4dc"),
+    ("M28 36 32 38 26 51 22 49Z", "#d3c4dc"),
+    ("M90 39 94 37 101 51 97 53Z", "#d3c4dc"),
+    ("M46 34H74Q82 34 82 42.5 82 51 74 51H46Q38 51 38 42.5 38 34 46 34Z", "#8ff0c4"),
+]
+
+/// The hangar behind everything.
+pub const HANGAR: str = "<svg class='set' width='1240' height='1100' viewBox='-400 -400 1240 1100' aria-hidden='true'><path d='M-400-400H840V700H-400Z' fill='#3a2a48'/><path d='M-400-250H840M-400-160H840M-400-70H840M-400 44H840M-400 100H840M-400 156H840M-400 212H840M60-6V44M200-6V44M340-6V44M130 44V100M270 44V100M410 44V100M60 100V156M200 100V156M340 100V156M130 156V212M270 156V212M410 156V212M-80 44V100M-150 100V156M480 100V156' stroke='#46345a' stroke-width='2'/><path d='M-400 232H840V700H-400Z' fill='#241a2e'/><path d='M-400 232H840V244H-400Z' fill='#6b5280'/><path d='M206-400V232M218-400V232' stroke='#2a1f35' stroke-width='5'/><path d='M212-400V44' stroke='#f2c230' stroke-width='3'/><ellipse cx='195' cy='400' rx='146' ry='23' fill='#130d1a'/><ellipse cx='195' cy='393' rx='146' ry='23' fill='#6b5280'/><ellipse cx='195' cy='393' rx='122' ry='16' fill='none' stroke='#f2c230' stroke-width='4' stroke-dasharray='14 10'/></svg>"
+
+pub const BENCH_TOP: str = "<svg width='340' height='450' viewBox='0 0 340 450' aria-hidden='true'><path d='M170 0V34' stroke='#a58fb3' stroke-width='6'/><path d='M118 62 144 30H196L222 62Z' fill='#a58fb3'/><path d='M118 62H222L286 222H54Z' fill='#5a4269'/><ellipse cx='170' cy='64' rx='44' ry='7' fill='#f2c230'/><path d='M18 222H322V246H18Z' fill='#a58fb3'/><path d='M18 246H322V256H18Z' fill='#7d6590'/><path d='M32 256H308V404H32Z' fill='#554066'/><path d='M32 404H62V450H32ZM278 404H308V450H278Z' fill='#7d6590'/><path d='M84 222V194H106V222M234 222V194H256V222' fill='#7d6590'/><path d='M24 222 30 170H40V222Z' fill='#ef5a3c'/><path d='M30 170V136H40V170' fill='#d3c4dc'/><path d='M296 222V176H314V222Z' fill='#62b266'/><path d='M300 176V150M308 176V142' stroke='#d3c4dc' stroke-width='5'/>"
+
+pub const CIRCLE_TOP: str = "<svg width='372' height='372' viewBox='0 0 372 372' aria-hidden='true'><circle cx='186' cy='186' r='184' fill='#241a2e'/><g class='lines' fill='none'><circle cx='186' cy='186' r='180' stroke-width='5'/><circle cx='186' cy='186' r='166' stroke-width='2'/><path d='M69 69H303V303H69Z' stroke-width='3'/><path d='M186 20 330 269H42Z' stroke-width='2'/><path d='M186 352 42 103H330Z' stroke-width='2'/></g><circle class='lines' cx='186' cy='186' r='76' fill='#33263f' stroke-width='5'/>"
+
+pub const BIG_TOP: str = "<svg class='big' width='190' height='114' viewBox='0 0 120 72' aria-hidden='true'><path d='M20 20H100M28 20V34M92 20V34' stroke='#a58fb3' stroke-width='5'/><ellipse cx='22' cy='17' rx='20' ry='4' fill='#d3c4dc'/><ellipse cx='98' cy='17' rx='20' ry='4' fill='#d3c4dc'/>"
+
+pub const BIG_END: str = "<path d='M60 23Q82 24 94 32L86 58Q74 64 60 65Z' fill='#0003'/><path d='M30 36 24 50M92 38 99 52' stroke='#d3c4dc' stroke-width='4'/></svg>"
+
+pub const GROUND: str = "<svg class='ground' viewBox='0 0 390 400' preserveAspectRatio='none' aria-hidden='true'><path d='M0 250Q195 170 390 250V400H0Z' fill='#7a5070'/><path d='M0 300Q195 222 390 300V400H0Z' fill='#5d4270'/></svg>"
+
+pub const ARROW: str = "<svg viewBox='0 0 24 24' aria-hidden='true'><path d='M8 4 17 12 8 20' fill='none' stroke='currentColor' stroke-width='3'/></svg>"

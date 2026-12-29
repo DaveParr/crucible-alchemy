@@ -1,0 +1,133 @@
+namespace garbagetron.screens
+
+/// The names of the buttons on a screen that can be pressed.
+priv fn buttons(html: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let parts = html.split("data-a='")
+    for i in 1..parts.len() {
+        let end = parts[i].find("'") ?? continue
+        let close = parts[i].find(">") ?? continue
+        if !parts[i][end..close].contains("disabled") { out.push(parts[i][..end].clone()) }
+    }
+    out
+}
+
+/// Things that must be true whatever the player does.
+priv fn check(s: Game) {
+    let ids: Set<u64> = Set.new()
+    for p in s.r.packs {
+        assert ids.insert(p.id)
+        assert p.cards.len() > 0
+        if p.at is .Some(d) { assert d < s.r.drones.len() }
+    }
+    for id in [s.h.alt, s.h.stg, s.h.plug, s.h.cor, s.sel, s.held] { if id is .Some(x) { assert ids.contains(x) } }
+    assert s.h.pad < s.r.drones.len()
+    assert s.r.drones.len() <= garbagetron.MAX_DRONES
+    if s.g.is_none() {
+        // Some drone can always fly, once every pack is loaded into it
+        let able = false
+        for d in s.r.drones { if garbagetron.power(s.r.packs, d.aff) >= s.r.o.min_cards { able = true } }
+        assert able
+    }
+}
+
+/// Presses random buttons and saves and reloads after each, starting from this game.
+priv fn play(move s: Game, presses: u64) -> Game needs { garbagetron.Dice } {
+    for _ in 0..presses {
+        let html = s.html()
+        assert html.len() > 500
+        check(s)
+        let all: Vec<str> = [b.clone() for b in buttons(html) if b != "ask" && b != "fresh"]
+        if all.len() == 0 { return s }
+        s.act(all[garbagetron.below(all.len())])
+        let held = s.held
+        if garbagetron.below(8) == 0 { let _ = s.peek(held) }
+        let text = std.json.encode(s)
+        assert std.json.encode(resume(text)).len() > 0
+    }
+    s
+}
+
+test "random players never break a new run" (seed: u64) {
+    provide { garbagetron.Dice.Seeded(seed) } {
+        let _ = play(fresh(garbagetron.Settings {}, 0), 150)
+    }
+}
+
+test "random players never break a rich run with every discovery" (seed: u64) {
+    provide { garbagetron.Dice.Seeded(seed) } {
+        let s = fresh(garbagetron.Settings { foe: 25, hull: 400, improvise: 3 }, 0)
+        s.r.found = garbagetron.DISCOVERIES.to_vec()
+        s.r.round = 5
+        s.r.next_foe()
+        for _ in 0..12 { let _ = s.r.gain_pack(.None, .None) }
+        let _ = play(s, 200)
+    }
+}
+
+test "a save opens as it was" (seed: u64) {
+    provide { garbagetron.Dice.Seeded(seed) } {
+        let s = play(fresh(garbagetron.Settings {}, 3), 30)
+        s.held = .None
+        s.calm()
+        let _ = s.html()
+        assert resume(std.json.encode(s)) == s
+    }
+}
+
+test "a save from before Blood opens, draws by pack and pays the new price for drones" {
+    let old = "{\"v\":5,\"r\":{\"o\":{\"hand\":4,\"drone\":10,\"network\":10,\"minCards\":10},\"rules\":9,\"round\":3,\"packs\":[{\"id\":0,\"el\":\"fire\",\"name\":\"Slag kit\",\"dist\":\"normal\",\"min\":0,\"max\":5,\"done\":[],\"cards\":[{\"v\":1,\"fx\":\"blast\",\"mark\":\"dart\"}],\"at\":0}],\"drones\":[{\"aff\":null,\"burned\":[]}],\"fund\":6,\"found\":[],\"symbols\":[],\"picks\":0,\"offer\":[],\"shine\":[],\"foe\":1,\"rare\":null,\"hard\":false,\"nextId\":1},\"g\":null,\"h\":{\"focus\":\"home\",\"alt\":7,\"pad\":0},\"slots\":{\"turn\":1,\"of\":[null,[\"0:0\"]]},\"sel\":null,\"held\":null,\"best\":4}"
+    provide { garbagetron.Dice.Seeded(1) } {
+        let s = resume(old)
+        assert s.best == 4
+        assert s.r.round == 3
+        assert s.r.o.hand == 0
+        assert s.r.o.drone == 5
+        assert s.r.drones.len() == 2
+        assert s.h.alt.is_none()
+        assert s.html().contains("earlier version")
+    }
+}
+
+test "nonsense for a save starts a new run" {
+    provide { garbagetron.Dice.Seeded(1) } {
+        assert resume("").r.packs.len() == 3
+        assert resume("{\"v\":3}").r.packs.len() == 3
+        assert resume("[1,2").r.packs.len() == 3
+    }
+}
+
+test "the back button closes one thing at a time" {
+    provide { garbagetron.Dice.Seeded(1) } {
+        let s = fresh(garbagetron.Settings {}, 0)
+        assert !s.back()
+        s.act("focus:1")
+        s.act("menu")
+        assert s.back()
+        assert s.h.focus == .Circle
+        assert s.back()
+        assert s.h.focus == .Home
+        s.act("fight")
+        s.act("card:0")
+        assert s.back()
+        assert s.lift.is_none()
+        assert !s.back()
+    }
+}
+
+test "a drone's hand shows one card for each pack it carries" {
+    provide { garbagetron.Dice.Seeded(1) } {
+        let s = fresh(garbagetron.Settings {}, 0)
+        assert s.html().contains("Draws 3")
+        s.act("fight")
+        assert s.html().split("data-c=").len() == 4
+    }
+}
+
+test "numbers are written the way the style sheet needs them" {
+    assert fixed(1.25, 0) == "1"
+    assert fixed(-1.5, 1) == "-1.5"
+    assert fixed(0.0, 1) == "0.0"
+    assert fixed(2.05, 3) == "2.050"
+    assert share(1.0, 3.0) == "33.333%"
+}

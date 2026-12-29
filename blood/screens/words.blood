@@ -1,0 +1,80 @@
+namespace garbagetron.screens
+
+/// The name an element, curve or symbol has in the style sheet.
+pub fn tag(el: garbagetron.Element) -> str {
+    match el {
+        .Fire => "fire"
+        .Air => "air"
+        .Water => "water"
+        .Earth => "earth"
+    }
+}
+
+/// What a pack is called once this element has been burned into it.
+pub fn past(el: garbagetron.Element) -> str {
+    match el {
+        .Fire => "Calcined"
+        .Air => "Sublimed"
+        .Water => "Dissolved"
+        .Earth => "Coagulated"
+    }
+}
+
+/// What burning a pack of this element does to another pack.
+pub fn does(el: garbagetron.Element) -> str {
+    match el {
+        .Fire => "burns away its 2 lowest cards"
+        .Air => "rerolls its values on a different curve"
+        .Water => "rerolls its effects"
+        .Earth => "regenerates its range"
+    }
+}
+
+pub fn plural(n: u64, word: str) -> str {
+    if n == 1 { "$n $word" } else { "$n ${word}s" }
+}
+
+pub fn drone_name(i: u64) -> str { "Drone ${i + 1}" }
+
+/// Which of the elements burned into a pack are different, in the order they were burned.
+pub fn kinds(done: [garbagetron.Element]) -> Vec<garbagetron.Element> {
+    let out: Vec<garbagetron.Element> = []
+    for el in done { if !out.contains(el) { out.push(el) } }
+    out
+}
+
+priv fn lower(s: str) -> str {
+    let out = std.bytes.Bytes.with_capacity(s.len())
+    for i in 0..s.len() {
+        let b = s.byte(i)
+        out.push_byte(if b >= 'A' && b <= 'Z' { b + 32 } else { b })
+    }
+    out.to_str() ?? s.clone()
+}
+
+/// A pack's name with everything that was done to it: Calcined slag kit.
+pub fn full(p: garbagetron.Pack) -> str {
+    if p.done.len() == 0 { return p.name.clone() }
+    let words: Vec<str> = [past(el) for el in kinds(p.done)]
+    words.push(lower(p.name))
+    std.text.join(words, " ")
+}
+
+/// A number with a fixed count of decimals.
+pub fn fixed(x: f64, places: u64) -> str {
+    let by: u64 = 1
+    for _ in 0..places { by *= 10 }
+    let less = x < 0.0
+    let n = ((if less { -x } else { x }) * by.to_f64() + 0.5).floor().to_u64()
+    let sign = if less && n > 0 { "-" } else { "" }
+    if places == 0 { return "$sign$n" }
+    let rest = "${n % by}"
+    while rest.len() < places { rest = "0$rest" }
+    "$sign${n / by}.$rest"
+}
+
+/// A share of a whole as a percentage for the style sheet.
+pub fn share(part: f64, whole: f64) -> str { "${fixed(part / whole * 100.0, 3)}%" }
+
+/// A chance as the player reads it.
+pub fn chance(x: f64) -> str { "${fixed(x * 100.0, 0)}%" }

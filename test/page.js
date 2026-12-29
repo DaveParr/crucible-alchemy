@@ -1,0 +1,145 @@
+// Plays the built game in a browser at phone size, by touch: taps, drags, holds, the back button, reloads and
+// old saves. The rules and screens have their own tests in blood/, so this checks the page around them.
+// Needs Playwright and Chromium. Usage: node test/page.js [folder for pictures]
+const path = require('path'),
+  assert = require('assert');
+const { chromium } = require('playwright');
+const FILE = 'file://' + path.join(__dirname, '../web/index.html'),
+  shots = process.argv[2];
+(async () => {
+  const browser = await chromium.launch(),
+    context = await browser.newContext({
+      viewport: { width: 412, height: 860 },
+      deviceScaleFactor: 2,
+      hasTouch: true,
+      isMobile: true,
+      offline: true,
+    }),
+    page = await context.newPage(),
+    errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => m.type() === 'error' && errors.push(m.text()));
+  const load = async () => {
+    await page.goto(FILE);
+    await page.waitForSelector('#app > *');
+  };
+  const state = () => page.evaluate(() => JSON.parse(localStorage.packlab6));
+  const shot = async name => {
+    if (!shots) return;
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: path.join(shots, name + '.png') });
+  };
+  const middle = async q => {
+    const b = await page.locator(q).first().boundingBox();
+    return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+  };
+  const cdp = await context.newCDPSession(page);
+  const touch = (type, at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [at] : [] });
+  const drag = async (from, to, during) => {
+    const a = await middle(from),
+      b = await middle(to);
+    await touch('touchStart', a);
+    for (let i = 1; i <= 6; i++)
+      await touch('touchMove', { x: a.x + ((b.x - a.x) * i) / 6, y: a.y + ((b.y - a.y) * i) / 6 });
+    if (during) await during();
+    await touch('touchEnd');
+    await page.waitForTimeout(50);
+  };
+  const say = () => page.locator('.say').textContent();
+  const step = name => console.log('ok', name);
+
+  await load();
+  let s = await state();
+  assert.equal(s.r.packs.length, 3);
+  await shot('hangar');
+  step('a new run opens from disk');
+
+  await drag('.onpad [data-p]', '.shelf .rack');
+  s = await state();
+  assert.equal(s.r.packs.filter(p => p.at === null).length, 1);
+  await drag('.rack [data-p]', '.padzone', async () => assert.equal(await say(), 'Load into Drone 1'));
+  assert.ok((await state()).r.packs.every(p => p.at === 0));
+  step('dragging packs unloads and loads them');
+
+  await drag('.onpad [data-p]', '.cover.left', async () => {
+    await page.waitForTimeout(450);
+    assert.equal(await page.locator('.hangar').getAttribute('data-focus'), 'circle');
+  });
+  s = await state();
+  assert.equal(s.h.focus, 'circle');
+  assert.notEqual(s.h.alt, null);
+  await shot('circle');
+  assert.equal(await page.evaluate(() => onBack()), true);
+  assert.equal((await state()).h.focus, 'home');
+  assert.equal(await page.evaluate(() => onBack()), false);
+  step('holding a pack over the circle goes there, and back returns');
+
+  await page.waitForTimeout(600); // the camera is moving
+  await touch('touchStart', await middle('.onpad [data-p]'));
+  await page.waitForTimeout(550);
+  assert.equal(await page.locator('.panel').count(), 1);
+  await touch('touchEnd');
+  await page.waitForTimeout(350);
+  assert.equal(await page.locator('.panel').count(), 1);
+  await shot('pack');
+  await page.locator('[data-a="close"]').tap();
+  assert.equal(await page.locator('.panel').count(), 0);
+  step('holding a pack opens it, and lifting the finger leaves it open');
+
+  await page.locator('[data-a="fight"]').tap();
+  assert.equal((await state()).g.units[0].hand.length, 3);
+  await page.waitForTimeout(500);
+  await drag('[data-c="1"]', '.foerow', async () => assert.match(await say(), /^Let go to play it/));
+  assert.equal((await state()).g.units[0].plays, 1);
+  await shot('battle');
+  // Chromium's emulated touch drops the first tap after a drag, as it did in the JavaScript version
+  await page.locator('[data-c]').first().tap();
+  if ((await state()).lift === null) await page.locator('[data-c]').first().tap();
+  assert.equal((await state()).lift, 0);
+  await page.locator('[data-a="playc"]').tap();
+  assert.equal((await state()).g.units[0].plays, 0);
+  step('cards can be dragged or tapped to play them');
+
+  const words = () => page.locator('#app').textContent();
+  const before = await words();
+  await load();
+  assert.equal(await words(), before);
+  step('a reload carries the fight on');
+
+  for (const key of ['packlab5', 'packlab5-blood']) {
+    await page.evaluate(key => {
+      const old = { ...JSON.parse(localStorage.packlab6), v: 5, best: key.length };
+      old.r.rules = 9;
+      old.r.o.hand = 4;
+      localStorage.clear();
+      localStorage[key] = JSON.stringify(old);
+    }, key);
+    await load();
+    s = await state();
+    assert.deepEqual([s.best, s.r.o.hand, s.v], [key.length, 0, 6]);
+  }
+  step('saves from the JavaScript version open');
+
+  await page.evaluate(() => (localStorage.packlab6 = 'nonsense'));
+  await load();
+  assert.equal((await state()).r.round, 1);
+  step('a broken save starts a new run');
+
+  let fights = 0;
+  for (let n = 0; n < 250; n++)
+    fights += await page.evaluate(() => {
+      const all = [...document.querySelectorAll('#app [data-a]:not(:disabled)')].filter(b => !/^(ask|menu)$/.test(b.dataset.a)),
+        key = all.filter(b => /^(fight|playc|end|join|next|take|weld|mix)/.test(b.dataset.a)),
+        from = key.length && Math.random() < 0.5 ? key : all,
+        b = from[Math.floor(Math.random() * from.length)];
+      b.click();
+      return b.dataset.a === 'fight' ? 1 : 0;
+    });
+  step(`250 random taps, ${fights} fights`);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'wider than the phone');
+  assert.deepEqual(errors, []);
+  await browser.close();
+})().catch(e => {
+  console.error(e);
+  process.exit(1);
+});

@@ -1,11 +1,12 @@
 {
   "name": "garbagetron",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "private": true,
   "description": "Alchemical pack-combining deckbuilder prototype",
   "scripts": {
-    "test": "node --test",
-    "sim": "node tools/simulate.js",
-    "bundle": "node tools/bundle.js"
+    "test": "cd blood && blood test",
+    "test:page": "node test/page.js",
+    "sim": "cd blood && blood run --release garbagetron.sim.main --",
+    "build": "blood/build.sh"
   }
 }

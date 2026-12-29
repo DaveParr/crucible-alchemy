@@ -1,6 +1,6 @@
-/// Garbagetron's rules in Blood. `web` builds them as one WebAssembly module, and `host.js` puts that
-/// behind the same functions as `web/engine.js`, so the same screens and tests run on either.
+/// Garbagetron: `rules` has every rule, `screens` draws the game and turns taps into moves, `web` builds
+/// both as one WebAssembly module, and `sim` plays runs by itself to test the balance.
 Workspace {
-    members: ["rules", "web"]
+    members: ["rules", "screens", "web", "sim"]
     toolchain: "0.0.26"
 }

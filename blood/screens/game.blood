@@ -1,0 +1,663 @@
+namespace garbagetron.screens
+
+/// What the hangar's camera is looking at.
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase")
+pub enum Focus { Home, Circle, Bench, Core }
+
+/// The hangar: where the camera is, and the packs placed in a spot but not yet burned.
+@derive(Eq, Show, std.Json)
+pub struct Hangar {
+    focus: Focus = .Home
+    /// In the circle: the pack to change, and the one to burn into it.
+    alt: Option<u64> = .None
+    stg: Option<u64> = .None
+    /// Plugged into the workbench.
+    plug: Option<u64> = .None
+    /// At the drone's core.
+    cor: Option<u64> = .None
+    /// The drone in front.
+    pad: u64 = 0
+}
+
+/// A fusion on its way to another pack.
+@derive(Copy, Eq, Show, std.Json)
+pub struct Moving { id: u64, i: u64 }
+
+/// Where each card of a hand sits this turn, by drone.
+@derive(Eq, Show, std.Json)
+pub struct Seats {
+    turn: u64 = 0
+    of: Vec<Vec<str>> = []
+}
+
+/// Everything the game remembers. This is also the saved game.
+@derive(Eq, Show, std.Json)
+pub struct Game {
+    v: u64 = 6
+    /// Drones cost half as much since v0.12. Older saves are moved over once.
+    halved: bool = false
+    r: garbagetron.Run = garbagetron.Run {}
+    g: Option<garbagetron.Fight> = .None
+    h: Hangar = Hangar {}
+    /// The pack opened to look inside.
+    sel: Option<u64> = .None
+    /// The pack picked up by tapping.
+    held: Option<u64> = .None
+    /// menu, scout or nothing.
+    panel: str = ""
+    notice: str = ""
+    moving: Option<Moving> = .None
+    /// Packs just salvaged.
+    news: Vec<u64> = []
+    won: Option<garbagetron.Winnings> = .None
+    best: u64 = 0
+    /// Asking whether to end the run.
+    ask: bool = false
+    /// The tuning list is open.
+    tune: bool = false
+    /// The drone whose hand is shown.
+    unit: u64 = 0
+    /// The raised card, and the card it was put on, awaiting a yes.
+    lift: Option<u64> = .None
+    onto: Option<u64> = .None
+    seats: Seats = Seats {}
+    /// Shown once: the circle's flash, and which side was hit.
+    fx: str = ""
+    hm: bool = false
+    hf: bool = false
+    /// The player has a mouse.
+    hover: bool = false
+    /// The page should go back to its top.
+    top: bool = false
+}
+
+/// Somewhere a pack can be put.
+@derive(Copy, Eq, Show)
+pub enum Place {
+    Nowhere, Shelf, Bay, Circle, Bench, Core
+    Pack { id: u64 }
+}
+
+pub fn place(name: str) -> Place {
+    if name.starts_with("pack:") {
+        let id = std.num.parse_u64(name[5..]) ?? return .Nowhere
+        return .Pack(id)
+    }
+    match name {
+        "shelf" => .Shelf
+        "bay" => .Bay
+        "circle" => .Circle
+        "bench" => .Bench
+        "core" => .Core
+        _ => .Nowhere
+    }
+}
+
+priv fn Focus.place(f: Focus) -> Place {
+    match f {
+        .Home => .Nowhere
+        .Circle => .Circle
+        .Bench => .Bench
+        .Core => .Core
+    }
+}
+
+pub fn fresh(o: garbagetron.Settings, best: u64) -> Game needs { garbagetron.Dice } {
+    Game { halved: true, r: garbagetron.new_run(o), best }
+}
+
+/// Carries on a saved game, or starts a new one if there is nothing to carry on. Saves from the
+/// JavaScript version, which were v5, still open.
+pub fn resume(text: str) -> Game needs { garbagetron.Dice } {
+    let s = try { std.json.decode<Game>(text)? } catch {
+        std.json.Bad { .. } => return fresh(garbagetron.Settings {}, 0)
+    }
+    if (s.v != 5 && s.v != 6) || s.r.drones.len() == 0 || s.r.packs.len() == 0 {
+        return fresh(garbagetron.Settings {}, s.best)
+    }
+    s.v = 6
+    if !s.halved && s.r.o.drone == 10 {
+        s.r.o.drone = 5
+        s.r.o.network = 5
+        if s.g.is_none() { s.r.finish_drones() }
+    }
+    s.halved = true
+    // Drones used to draw 4 cards whatever they carried
+    if s.r.rules < 10 && s.r.o.hand == 4 { s.r.o.hand = 0 }
+    if s.g is .Some(old) {
+        let g = old.clone()
+        for u in mut g.units { if u.draws == 0 { u.draws = s.r.draws(u.di) } }
+        s.g = .Some(move g)
+    }
+    s.held = .None
+    s.calm()
+    let known: Vec<u64> = [p.id for p in s.r.packs]
+    s.h.alt = keep(known, s.h.alt)
+    s.h.stg = keep(known, s.h.stg)
+    s.h.plug = keep(known, s.h.plug)
+    s.h.cor = keep(known, s.h.cor)
+    s.sel = keep(known, s.sel)
+    if s.moving is .Some(m) { if !known.contains(m.id) { s.moving = .None } }
+    if s.h.pad >= s.r.drones.len() { s.h.pad = 0 }
+    s
+}
+
+priv fn keep(known: Vec<u64>, id: Option<u64>) -> Option<u64> {
+    let .Some(x) = id else { return .None }
+    if known.contains(x) { id } else { .None }
+}
+
+// ---- Looking things up ----
+
+pub fn Game.pack(s: Game, id: Option<u64>) -> Option<garbagetron.Pack> {
+    let .Some(x) = id else { return .None }
+    let .Some(i) = s.r.find(x) else { return .None }
+    .Some(s.r.packs[i].clone())
+}
+
+pub fn loaded(r: garbagetron.Run, drone: u64) -> Vec<garbagetron.Pack> {
+    [p.clone() for p in r.packs if p.at == .Some(drone)]
+}
+
+pub fn Game.placed(s: Game, id: u64) -> bool {
+    let it: Option<u64> = .Some(id)
+    s.h.alt == it || s.h.stg == it || s.h.plug == it || s.h.cor == it
+}
+
+/// Whether a fight is on the screen and not over.
+pub fn Game.fighting(s: Game) -> bool {
+    if s.g is .Some(g) { g.over == garbagetron.GOING } else { false }
+}
+
+/// After a win, the fusions that Field weld could keep.
+pub fn weldable(r: garbagetron.Run, g: garbagetron.Fight) -> Vec<u64> {
+    if g.over != garbagetron.WIN || !r.has(.Weld) { return [] }
+    [i for i in 0..g.fusions.len() if !g.fusions[i].solid]
+}
+
+/// What the circle would do with the packs in it.
+pub struct Mix {
+    a: garbagetron.Pack
+    b: garbagetron.Pack
+    risk: f64
+    ok: bool
+    etch: bool
+}
+
+pub fn Game.mix(s: Game) -> Option<Mix> {
+    let .Some(a) = s.pack(s.h.alt) else { return .None }
+    let .Some(b) = s.pack(s.h.stg) else { return .None }
+    let risk = s.r.risk_of(b.id, a.id)
+    let ok = s.r.can_burn(b.id, .Some(a.id), .None)
+    let etch = s.r.has(.Etch) && s.r.can_burn(b.id, .None, .None)
+    .Some(Mix { a, b, risk, ok, etch })
+}
+
+// ---- Putting things down ----
+
+priv fn Game.put_away(mut s: Game, id: u64) {
+    let it: Option<u64> = .Some(id)
+    if s.h.alt == it { s.h.alt = .None }
+    if s.h.stg == it { s.h.stg = .None }
+    if s.h.plug == it { s.h.plug = .None }
+    if s.h.cor == it { s.h.cor = .None }
+}
+
+priv fn Game.clear(mut s: Game) {
+    s.sel = .None
+    s.held = .None
+    s.panel = ""
+    s.moving = .None
+    s.notice = ""
+    s.ask = false
+}
+
+pub fn Game.calm(mut s: Game) {
+    s.lift = .None
+    s.onto = .None
+}
+
+priv fn Game.go(mut s: Game, focus: Focus) {
+    s.clear()
+    s.h = Hangar { focus, pad: s.h.pad }
+}
+
+priv fn Game.load(mut s: Game, id: u64, at: Option<u64>) {
+    if s.r.find(id) is .Some(i) { s.r.packs[i].at = at }
+}
+
+/// Puts a pack somewhere. Nothing is burned until the button for that place is pressed.
+pub fn Game.drop(mut s: Game, id: u64, to: Place) {
+    s.notice = ""
+    s.held = .None
+    let it: Option<u64> = .Some(id)
+    // A quick drop on the core loads the pack. Holding it there opens the core
+    let place: Place = if to == .Core && s.h.focus == .Home { .Bay } else { to }
+    match place {
+        .Pack(other) => if other != id {
+            s.go(.Circle)
+            s.h.alt = .Some(other)
+            s.h.stg = it
+        }
+        .Circle => {
+            let first = s.h.alt.is_none() || s.h.alt == it
+            s.h.focus = .Circle
+            s.put_away(id)
+            if first { s.h.alt = it } else { s.h.stg = it }
+        }
+        .Bench => {
+            s.h.focus = .Bench
+            s.put_away(id)
+            s.h.plug = it
+        }
+        .Core => {
+            s.h.focus = .Core
+            s.put_away(id)
+            s.h.cor = it
+        }
+        .Bay => s.load(id, .Some(s.h.pad))
+        .Shelf => if s.placed(id) { s.put_away(id) } else if s.h.focus == .Home { s.load(id, .None) }
+        .Nowhere => {}
+    }
+}
+
+/// Opens a pack to show its cards. Without an id, opens the one picked up.
+pub fn Game.peek(mut s: Game, id: Option<u64>) -> bool {
+    if s.g.is_some() || s.moving.is_some() || s.panel.len() > 0 || s.sel.is_some() { return false }
+    let which = if id.is_some() { id } else { s.held }
+    let .Some(x) = which else { return false }
+    if s.r.find(x).is_none() { return false }
+    s.sel = which
+    s.held = .None
+    s.notice = ""
+    true
+}
+
+/// Tapping does everything dragging does: at home it picks a pack up, elsewhere it places it.
+priv fn Game.tap(mut s: Game, id: u64) {
+    if s.moving is .Some(m) {
+        s.moving = .None
+        let name = s.card_title(m)
+        if s.r.move_fusion(m.id, m.i, id) {
+            if s.pack(.Some(id)) is .Some(p) { s.notice = "$name is now in ${full(p)}" }
+        }
+        return
+    }
+    if s.placed(id) {
+        s.put_away(id)
+        return
+    }
+    if s.h.focus != .Home {
+        s.drop(id, s.h.focus.place())
+        return
+    }
+    if s.held is .Some(h) {
+        if h != id && s.at_pad(id) && !s.at_pad(h) {
+            s.drop(h, .Bay)
+            return
+        }
+    }
+    s.held = if s.held == .Some(id) { .None } else { .Some(id) }
+    s.notice = ""
+}
+
+/// Whether a pack is loaded in the drone in front.
+pub fn Game.at_pad(s: Game, id: u64) -> bool {
+    let .Some(i) = s.r.find(id) else { return false }
+    s.r.packs[i].at == .Some(s.h.pad)
+}
+
+pub fn Game.card_title(s: Game, m: Moving) -> str {
+    let .Some(p) = s.pack(.Some(m.id)) else { return "" }
+    if m.i < p.cards.len() { p.cards[m.i].title() } else { "" }
+}
+
+/// A tap on something that isn't a button. With a pack picked up, the drone and the shelf are places to
+/// put it. In a fight, a raised card is played by tapping the fight, or put back by tapping elsewhere.
+pub fn Game.blank(mut s: Game, to: Place, scene: bool) -> bool needs { garbagetron.Dice } {
+    if s.g.is_none() {
+        let .Some(id) = s.held else { return false }
+        if to == .Nowhere { s.clear() } else { s.drop(id, to) }
+        return true
+    }
+    if !s.fighting() { return false }
+    let .Some(i) = s.lift else { return false }
+    if scene {
+        // A card that can't be played stays raised
+        if s.playable(i) { s.play_card(i) }
+    } else {
+        s.calm()
+    }
+    true
+}
+
+/// The hangar's buttons that open a place, taking along a pack that was picked up.
+priv fn Game.open(mut s: Game, i: u64) {
+    let focus: Focus = match i {
+        1 => .Circle
+        2 => .Bench
+        3 => .Core
+        _ => .Home
+    }
+    let .Some(id) = s.held else { return s.go(focus) }
+    if focus == .Home { return s.go(focus) }
+    if focus == .Core && !s.at_pad(id) { return s.drop(id, .Bay) }
+    s.go(focus)
+    s.drop(id, focus.place())
+}
+
+// ---- Burning ----
+
+priv fn Game.transmute(mut s: Game) needs { garbagetron.Dice } {
+    let .Some(m) = s.mix() else { return }
+    let burn = s.r.burn_on_pack(m.b.id, m.a.id)
+    if burn == .Refused { return }
+    s.h.stg = .None
+    if burn == .Lost {
+        s.h.alt = .None
+        s.fx = "boom"
+        s.notice = "It blew up. You lost ${full(m.b)} and ${full(m.a)}"
+        return
+    }
+    let .Some(now) = s.pack(.Some(m.a.id)) else { return }
+    s.fx = "glow"
+    s.notice = match m.b.el {
+        .Fire => "The 2 lowest cards are gone"
+        .Air => "New numbers from a ${lower(garbagetron.bare(now.dist))} curve"
+        .Water => "New effects. Tap the pack in the hangar to see them"
+        .Earth => if now.max == m.a.max { "The maximum stayed at ${now.max}" } else { "The maximum went from ${m.a.max} to ${now.max}" }
+    }
+}
+
+priv fn Game.etch(mut s: Game) needs { garbagetron.Dice } {
+    let .Some(m) = s.mix() else { return }
+    if !s.r.burn_for_marks(m.b.id, m.a.id) { return }
+    s.h.stg = .None
+    s.fx = "glow"
+    s.notice = "New marks. Tap the pack in the hangar to see them"
+}
+
+priv fn Game.power_up(mut s: Game) {
+    let n = s.r.drones.len()
+    let .Some(id) = s.h.plug else { return }
+    if !s.r.burn_for_drone(id) { return }
+    s.h.plug = .None
+    s.notice = "Another piece built"
+    if s.r.drones.len() > n {
+        s.go(.Home)
+        s.h.pad = n
+        s.notice = "${drone_name(n)} is ready. Load it with ${s.r.o.min_cards} cards"
+    }
+}
+
+priv fn Game.attune(mut s: Game) {
+    let .Some(id) = s.h.cor else { return }
+    let pad = s.h.pad
+    if !s.r.burn_on_drone(id, pad) { return }
+    s.h.cor = .None
+    if s.r.drones[pad].burned.len() > 0 { return }
+    s.go(.Home)
+    if s.r.drones[pad].aff is .Some(el) { s.notice = "${drone_name(pad)} now has ${garbagetron.bare(el)} affinity" }
+}
+
+/// From an opened pack: straight to the place that uses it.
+priv fn Game.send(mut s: Game, i: u64) {
+    let .Some(p) = s.pack(s.sel) else { return }
+    let it: Option<u64> = .Some(p.id)
+    match i {
+        0 => {
+            s.go(.Circle)
+            s.h.alt = it
+        }
+        1 => {
+            s.go(.Circle)
+            s.h.stg = it
+        }
+        2 => {
+            s.go(.Core)
+            if p.at is .Some(at) { s.h.pad = at }
+            s.h.cor = it
+        }
+        _ => {
+            s.go(.Bench)
+            s.h.plug = it
+        }
+    }
+}
+
+// ---- The fight ----
+
+/// What putting one card of a hand on another would do.
+pub enum Join {
+    /// Fuse them into this.
+    Fuse { card: garbagetron.Card }
+    /// Reinforce the fusion at this place in the hand with Spare Parts.
+    Fix { i: u64 }
+}
+
+pub fn joins(g: garbagetron.Fight, u: garbagetron.Unit, a: u64, b: u64) -> Option<Join> {
+    if a == b || a >= u.hand.len() || b >= u.hand.len() { return .None }
+    if u.hand[a].spare || u.hand[b].spare {
+        if u.hand[a].spare && u.hand[b].spare { return .None }
+        let f = if u.hand[a].spare { b } else { a }
+        return if g.can_reinforce(u, u.hand[f]) { .Some(.Fix(f)) } else { .None }
+    }
+    if !g.can_improvise(u) || garbagetron.fuses(u.hand[a], u.hand[b]).is_none() { return .None }
+    .Some(.Fuse(garbagetron.fuse(u.hand[a], u.hand[b])))
+}
+
+/// Whether the shown drone could play this card now.
+pub fn Game.playable(s: Game, i: u64) -> bool {
+    let .Some(g) = s.g else { return false }
+    if s.unit >= g.units.len() || i >= g.units[s.unit].hand.len() { return false }
+    g.units[s.unit].plays > 0 && !g.units[s.unit].hand[i].spare
+}
+
+/// Something done in the fight.
+@derive(Copy)
+priv enum Deed {
+    Play { i: u64 }
+    Join { a: u64, b: u64 }
+    Jig
+    End
+}
+
+/// Does it, then notes who was hit and settles the fight if that ended it.
+priv fn Game.during(mut s: Game, deed: Deed) needs { garbagetron.Dice } {
+    let .Some(g) = std.mem.replace(mut s.g, .None) else { return }
+    let unit = s.unit
+    let foe = g.foe.hp
+    let me = g.me.hp
+    match deed {
+        .Play(i) => { let _ = g.play(unit, i) }
+        .Join { a, b } => if unit < g.units.len() {
+            match joins(g, g.units[unit], a, b) {
+                .Some(.Fuse(_)) => { let _ = g.improvise(unit, a, b) }
+                .Some(.Fix(i)) => { let _ = g.reinforce(unit, i) }
+                .None => {}
+            }
+        }
+        .Jig => { let _ = g.use_jig(unit) }
+        .End => g.end_turn()
+    }
+    s.calm()
+    s.hf = g.foe.hp < foe
+    s.hm = g.me.hp < me
+    let ended = g.over != garbagetron.GOING && s.won.is_none()
+    // With one fusion to weld there is nothing to choose
+    let loose = weldable(s.r, g)
+    if ended && loose.len() == 1 { g.fusions[loose[0]].solid = true }
+    s.g = .Some(move g)
+    if !ended { return }
+    s.top = true
+    if loose.len() < 2 { s.settle() }
+}
+
+priv fn Game.settle(mut s: Game) needs { garbagetron.Dice } {
+    let .Some(g) = std.mem.replace(mut s.g, .None) else { return }
+    if g.over == garbagetron.WIN {
+        let won = s.r.win_round(g.fusions)
+        s.news = won.packs.clone()
+        s.won = .Some(move won)
+    }
+    s.g = .Some(move g)
+    s.best = std.num.max(s.best, s.r.round - 1)
+}
+
+pub fn Game.play_card(mut s: Game, i: u64) needs { garbagetron.Dice } { s.during(.Play(i)) }
+
+pub fn Game.join_cards(mut s: Game, a: u64, b: u64) needs { garbagetron.Dice } { s.during(.Join { a, b }) }
+
+priv fn Game.weld(mut s: Game, key: u64) needs { garbagetron.Dice } {
+    let .Some(g) = std.mem.replace(mut s.g, .None) else { return }
+    let ok = s.won.is_none() && weldable(s.r, g).contains(key)
+    if ok { g.fusions[key].solid = true }
+    s.g = .Some(move g)
+    if ok { s.settle() }
+}
+
+/// Tapping a card raises it. Then tap the fight to play it, or a glowing card to join them.
+priv fn Game.raise(mut s: Game, i: u64) {
+    if s.onto.is_some() {
+        s.onto = .None
+        return
+    }
+    let .Some(was) = s.lift else {
+        s.lift = .Some(i)
+        return
+    }
+    if was == i { return s.calm() }
+    let can = if s.g is .Some(g) { s.unit < g.units.len() && joins(g, g.units[s.unit], was, i).is_some() } else { false }
+    if can { s.onto = .Some(i) } else { s.lift = .Some(i) }
+}
+
+priv fn Game.launch(mut s: Game) needs { garbagetron.Dice } {
+    if !s.r.can_fly() { return }
+    s.go(.Home)
+    s.won = .None
+    s.news = []
+    s.unit = 0
+    s.seats = Seats {}
+    s.g = .Some(s.r.start_fight())
+    s.calm()
+    s.top = true
+}
+
+priv fn Game.next(mut s: Game) {
+    s.g = .None
+    s.won = .None
+    s.h = Hangar {}
+    s.top = true
+}
+
+// ---- Buttons ----
+
+/// Does what a button says: its name, and a number after a colon if it needs one.
+pub fn Game.act(mut s: Game, button: str) needs { garbagetron.Dice } {
+    let parts = button.split(":")
+    let i: u64 = if parts.len() > 1 { std.num.parse_u64(parts[1]) ?? 0 } else { 0 }
+    match parts[0] {
+        "tap" => s.tap(i)
+        "close" => s.clear()
+        "focus" => s.open(i)
+        "pad" => {
+            s.h.pad = i
+            s.notice = ""
+        }
+        "menu" => {
+            s.clear()
+            s.panel = "menu"
+        }
+        "scout" => {
+            s.clear()
+            s.panel = "scout"
+        }
+        "load" => {
+            if s.sel is .Some(id) { s.load(id, .Some(i)) }
+            s.clear()
+            s.h.pad = i
+        }
+        "unload" => {
+            if s.sel is .Some(id) { s.load(id, .None) }
+            s.clear()
+        }
+        "send" => s.send(i)
+        "move" => {
+            let sel = s.sel
+            s.go(.Home)
+            if sel is .Some(id) { s.moving = .Some(Moving { id, i }) }
+        }
+        "unmove" => s.moving = .None
+        "mix" => s.transmute()
+        "etch" => s.etch()
+        "power" => s.power_up()
+        "attune" => s.attune()
+        "foe" => s.r.choose_polished(i == 1)
+        "ask" => {
+            s.ask = true
+            s.tune = true
+        }
+        "keep" => s.ask = false
+        "stay" => {
+            s.notice = ""
+            s.r.rules = garbagetron.RULES
+        }
+        "fresh" => {
+            let hover = s.hover
+            s = fresh(s.r.o, s.best)
+            s.hover = hover
+            s.top = true
+        }
+
+        "fight" => s.launch()
+        "unit" => {
+            s.calm()
+            s.unit = i
+        }
+        "calm" => s.calm()
+        "card" => s.raise(i)
+        "playc" => if s.lift is .Some(c) { s.play_card(c) }
+        "join" => if s.lift is .Some(a) { if s.onto is .Some(b) { s.join_cards(a, b) } }
+        "jig" => s.during(.Jig)
+        "end" => s.during(.End)
+        "weld" => s.weld(i)
+        "take" => if i < garbagetron.DISCOVERIES.len() { let _ = s.r.discover(garbagetron.DISCOVERIES[i]) }
+        "next" => s.next()
+        _ => {}
+    }
+}
+
+/// Swiping the hangar brings the next or previous drone to the front.
+pub fn Game.swipe(mut s: Game, forward: bool) {
+    let n = s.r.drones.len()
+    s.h.pad = (s.h.pad + (if forward { 1 } else { n - 1 })) % n
+    s.notice = ""
+}
+
+/// The back button closes whatever is open. False means there was nothing to close.
+pub fn Game.back(mut s: Game) -> bool {
+    if s.fighting() && s.lift.is_some() {
+        s.calm()
+    } else if s.g.is_some() {
+        if s.won.is_none() || s.r.offer.len() > 0 { return false }
+        s.next()
+    } else if s.sel.is_some() || s.held.is_some() || s.panel.len() > 0 || s.moving.is_some() {
+        s.clear()
+    } else if s.h.focus != .Home {
+        s.go(.Home)
+    } else {
+        return false
+    }
+    true
+}
+
+/// Brings a place into focus while a pack is held over it.
+pub fn Game.hold(mut s: Game, to: Place) {
+    match to {
+        .Circle => s.h.focus = .Circle
+        .Bench => s.h.focus = .Bench
+        .Core => s.h.focus = .Core
+        _ => {}
+    }
+}

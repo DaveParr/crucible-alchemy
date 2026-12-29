@@ -1,7 +1,7 @@
 # Redraws the launcher icon from the ship art. Run from the project root; needs Playwright and Chrome.
 import re
 from playwright.sync_api import sync_playwright as P
-s=open('web/ui.js').read();ship=re.search(r'const shipArt = `(.*?)`',s,re.S)[1]
+s=open('blood/screens/art.blood').read();ship=re.search(r'const SHIP: str = "(.*?)"',s,re.S)[1]
 with P() as p:
   b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
   for name,size,bg,w in [('ic_fg',432,'transparent',.58),('ic',192,'#241a2e',.86)]:

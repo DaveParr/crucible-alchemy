@@ -1,0 +1,7 @@
+/// Everything the player sees and does. It writes each screen as HTML and turns taps and drags into
+/// moves. Like the rules, it reaches nothing outside itself.
+Package {
+    name: "garbagetron.screens"
+    caps: []
+    deps: [Dep { name: "garbagetron", caps: [] }]
+}

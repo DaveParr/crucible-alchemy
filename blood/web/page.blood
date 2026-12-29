@@ -9,291 +9,129 @@ pub layer Page: garbagetron.Dice needs { Host } {
     fn unit() -> f64 { Host.random() }
 }
 
-/// One question from the page: `op` says which rule, and the rest is whatever that rule needs.
+/// Something that happened on the page.
 @derive(Eq, Show, std.Json)
-pub struct Request {
+pub struct Event {
+    /// What: see `Game.happen`.
     op: str = ""
-    r: garbagetron.Run = garbagetron.Run {}
-    g: garbagetron.Fight = garbagetron.Fight {}
-    u: garbagetron.Unit = garbagetron.Unit {}
-    p: garbagetron.Pack = garbagetron.Pack {}
-    c: garbagetron.Card = garbagetron.Card {}
-    d: garbagetron.Card = garbagetron.Card {}
-    o: garbagetron.Settings = garbagetron.Settings {}
-    id: u64 = 0
-    to: Option<u64> = .None
-    at: Option<u64> = .None
-    i: u64 = 0
-    j: u64 = 0
-    on: bool = false
-    el: Option<garbagetron.Element> = .None
-    dist: Option<garbagetron.Curve> = .None
-    els: Vec<garbagetron.Element> = []
-    packs: Vec<garbagetron.Pack> = []
-    mark: Option<garbagetron.Mark> = .None
-    mark2: Option<garbagetron.Mark> = .None
-    fx: garbagetron.Effect = .Blast
-    found: Option<garbagetron.Discovery> = .None
-    tier: garbagetron.Tier = .Common
+    /// The button pressed or the setting changed.
     name: str = ""
-    v: i64 = 0
-    x: f64 = 0.0
+    /// The pack or card it happened to.
+    id: Option<u64> = .None
+    /// Where a pack is: `pack:3`, `bay`, `shelf`, `circle`, `bench` or `core`.
+    to: str = ""
+    /// The other card.
+    on: Option<u64> = .None
+    /// Over the fight, or swiping forwards.
+    yes: bool = false
+    v: u64 = 0
 }
 
-/// The answer, with the run, fight or pack if the rule changed it.
+/// What the page should do about it.
 @derive(Eq, Show, std.Json)
 pub struct Reply {
-    @std.Json(omit_empty: true)
-    r: Option<garbagetron.Run> = .None
-    @std.Json(omit_empty: true)
-    g: Option<garbagetron.Fight> = .None
-    @std.Json(omit_empty: true)
-    p: Option<garbagetron.Pack> = .None
-    @std.Json(omit_empty: true)
-    c: Option<garbagetron.Card> = .None
-    @std.Json(omit_empty: true)
-    foe: Option<garbagetron.Opponent> = .None
-    @std.Json(omit_empty: true)
-    won: Option<garbagetron.Winnings> = .None
-    @std.Json(omit_empty: true)
-    burn: Option<garbagetron.Burn> = .None
-    @std.Json(omit_empty: true)
-    el: Option<garbagetron.Element> = .None
-    @std.Json(omit_empty: true)
-    symbol: Option<garbagetron.Symbol> = .None
-    @std.Json(omit_empty: true)
-    found: Vec<garbagetron.Discovery> = []
-    @std.Json(omit_empty: true)
-    yes: Option<bool> = .None
-    @std.Json(omit_empty: true)
-    n: Option<i64> = .None
-    @std.Json(omit_empty: true)
-    x: Option<f64> = .None
-    @std.Json(omit_empty: true)
-    xs: Vec<f64> = []
-    @std.Json(omit_empty: true)
-    text: Vec<str> = []
-    @std.Json(omit_empty: true)
-    tables: Option<Tables> = .None
-    @std.Json(omit_empty: true)
+    /// The next screen. Empty if nothing changed.
+    html: str = ""
+    /// The saved game to go with it.
+    save: str = ""
+    /// Words to show while dragging.
+    text: str = ""
+    /// Cards that the dragged one can join.
+    mates: Vec<u64> = []
+    /// Scroll back to the top.
+    top: bool = false
+    /// Whether a fight is going on, packs can be picked up, and swiping changes drone.
+    fight: bool = false
+    packs: bool = false
+    swipe: bool = false
+    /// The pack that is open.
+    open: Option<u64> = .None
     error: str = ""
 }
 
-@derive(Eq, Show, std.Json)
-pub struct ElementRow { name: str, op: str, past: str, does: str }
-
-@derive(Eq, Show, std.Json)
-pub struct EffectRow { el: garbagetron.Element, n: str }
-
-@derive(Eq, Show, std.Json)
-pub struct CurveRow { n: str, max: Vec<i64> }
-
-@derive(Eq, Show, std.Json)
-pub struct SymbolRow { n: str, of: Vec<garbagetron.Mark> }
-
-@derive(Eq, Show, std.Json)
-pub struct DiscoveryRow { n: str, tier: garbagetron.Tier, d: str }
-
-/// Everything about the rules that the page shows but never changes.
-@derive(Eq, Show, std.Json)
-pub struct Tables {
-    elements: Map<str, ElementRow>
-    effects: Map<str, EffectRow>
-    curves: Map<str, CurveRow>
-    factions: Vec<garbagetron.Faction>
-    marks: Vec<garbagetron.Mark>
-    symbols: Map<str, SymbolRow>
-    discoveries: Map<str, DiscoveryRow>
-    defaults: garbagetron.Settings
-    rules: u64
-    max_drones: u64
-    earth_max: Vec<i64>
-}
-
-/// The name a value has in JSON.
-priv fn key<T: std.Json>(x: T) -> str { std.json.encode(x).replace("\"", "") }
-
-priv fn element_row(el: garbagetron.Element) -> ElementRow {
-    let (op, past, does) = match el {
-        .Fire => ("Calcination", "Calcined", "burns away its 2 lowest cards")
-        .Air => ("Sublimation", "Sublimed", "rerolls its values on a different curve, keeping its range")
-        .Water => ("Dissolution", "Dissolved", "rerolls its effects, drawing from all four elements")
-        .Earth => (
-            "Coagulation",
-            "Coagulated",
-            "regenerates its range, with a new maximum from 6 to 13, and scales its values to fit",
-        )
+/// Changes the game. False if the event meant nothing just now, so the screen can stay as it is.
+priv fn happen(mut s: garbagetron.screens.Game, e: Event) -> bool needs { garbagetron.Dice } {
+    let to = garbagetron.screens.place(e.to)
+    match e.op {
+        "start" => s.hover = e.yes
+        "redraw" => {}
+        "press" => s.act(e.name)
+        "blank" => return s.blank(to, e.yes)
+        "drop" => if e.id is .Some(id) { s.drop(id, to) }
+        "swipe" => s.swipe(e.yes)
+        "peek" => return s.peek(e.id)
+        "back" => return s.back()
+        "set" => s.set(e.name, e.v)
+        // A dragged card was let go: over the fight, over another card, or over nothing
+        "throw" => {
+            s.calm()
+            let .Some(i) = e.id else { return true }
+            if e.yes { s.play_card(i) } else if e.on is .Some(b) { s.join_cards(i, b) }
+        }
+        _ => return false
     }
-    ElementRow { name: garbagetron.bare(el), op: op.clone(), past: past.clone(), does: does.clone() }
+    true
 }
 
-pub fn tables() -> Tables {
-    let t = Tables {
-        elements: Map.new()
-        effects: Map.new()
-        curves: Map.new()
-        factions: [garbagetron.faction(i) for i in 0..garbagetron.FACTIONS]
-        marks: garbagetron.MARKS.to_vec()
-        symbols: Map.new()
-        discoveries: Map.new()
-        defaults: garbagetron.Settings {}
-        rules: garbagetron.RULES
-        max_drones: garbagetron.MAX_DRONES
-        earth_max: [garbagetron.EARTH_MIN, garbagetron.EARTH_MAX]
-    }
-    for el in garbagetron.ELEMENTS { t.elements.insert(key(el), element_row(el)) }
-    for fx in garbagetron.EFFECTS { t.effects.insert(key(fx), EffectRow { el: fx.element(), n: fx.name() }) }
-    for c in garbagetron.CURVES {
-        let (low, high) = c.max()
-        t.curves.insert(key(c), CurveRow { n: garbagetron.bare(c), max: [low, high] })
-    }
-    for s in garbagetron.SYMBOLS {
-        let (a, b) = s.marks()
-        t.symbols.insert(key(s), SymbolRow { n: s.name(), of: [a, b] })
-    }
-    for d in garbagetron.DISCOVERIES { t.discoveries.insert(key(d), DiscoveryRow { n: d.name(), tier: d.tier(), d: d.text() }) }
-    t
-}
-
-priv fn yes(x: bool) -> Reply { Reply { yes: .Some(x) } }
-
-/// Sends the run back only if the rule was allowed.
-priv fn ran(move r: garbagetron.Run, ok: bool) -> Reply {
-    if ok { Reply { r: .Some(move r), yes: .Some(true) } } else { yes(false) }
-}
-
-priv fn fought(move g: garbagetron.Fight, ok: bool) -> Reply {
-    if ok { Reply { g: .Some(move g), yes: .Some(true) } } else { yes(false) }
-}
-
-pub fn answer(q: Request) -> Reply needs { garbagetron.Dice } {
-    let r = q.r.clone()
-    let g = q.g.clone()
-    match q.op {
-        "tables" => Reply { tables: .Some(tables()) }
-        "text" => Reply { text: [q.fx.text(q.v)] }
-        "curve" => Reply { x: .Some((q.dist ?? .Normal).at(q.x)) }
-
-        // Packs
-        "weights" => Reply { xs: q.p.weights() }
-        "makePack" => Reply { p: .Some(garbagetron.make_pack(q.id, q.el ?? .Fire, q.name.clone(), q.i, q.dist)) }
-        "burnable" => Reply { n: .Some(q.p.burnable().to_i64()) }
-        "combine" => {
-            let p = q.p.clone()
-            p.combine(q.el ?? .Fire)
-            Reply { p: .Some(move p) }
-        }
-        "earthOdds" => {
-            let (up, down) = garbagetron.earth_odds(q.v)
-            Reply { xs: [up, down] }
-        }
-        "power" => Reply { n: .Some(garbagetron.power(q.packs, q.el).to_i64()) }
-        "cardName" => Reply { text: [q.c.title()] }
-        "fusionOf" => {
-            let .Some(a) = q.mark else { return Reply {} }
-            let .Some(b) = q.mark2 else { return Reply {} }
-            Reply { symbol: garbagetron.fusion_of(a, b) }
-        }
-
-        // The run
-        "newRun" => Reply { r: .Some(garbagetron.new_run(q.o)) }
-        "gainPack" => {
-            let id = r.gain_pack(q.el, q.dist)
-            Reply { r: .Some(move r), n: .Some(id.to_i64()) }
-        }
-        "ready" => yes(r.ready(q.i))
-        "canFly" => yes(r.can_fly())
-        "hidden" => Reply { found: r.hidden(q.tier) }
-        "isBoss" => yes(r.is_boss())
-        "actOf" => Reply { n: .Some(r.act().to_i64()) }
-        "droneCost" => Reply { n: .Some(r.drone_cost().to_i64()) }
-        "affinityFrom" => Reply { el: garbagetron.affinity_from(q.els) }
-        "riskOf" => Reply { x: .Some(r.risk_of(q.id, q.to ?? 0)) }
-        "canBurn" => yes(r.can_burn(q.id, q.to, q.at))
-        "canMove" => yes(r.can_move(q.p, q.i))
-        "makeFoe" => Reply { foe: .Some(r.opponent()) }
-        "finishDrones" => {
-            r.finish_drones()
-            ran(move r, true)
-        }
-        "burnOnPack" => {
-            let burn = r.burn_on_pack(q.id, q.to ?? q.id)
-            Reply { r: if burn == .Refused { .None } else { .Some(move r) }, burn: .Some(burn) }
-        }
-        "burnForMarks" => {
-            let ok = r.burn_for_marks(q.id, q.to ?? q.id)
-            ran(move r, ok)
-        }
-        "burnOnDrone" => {
-            let ok = r.burn_on_drone(q.id, q.i)
-            ran(move r, ok)
-        }
-        "burnForDrone" => {
-            let ok = r.burn_for_drone(q.id)
-            ran(move r, ok)
-        }
-        "moveFusion" => {
-            let ok = r.move_fusion(q.id, q.i, q.to ?? q.id)
-            ran(move r, ok)
-        }
-        "discover" => {
-            let .Some(d) = q.found else { return yes(false) }
-            let ok = r.discover(d)
-            ran(move r, ok)
-        }
-        "winRound" => {
-            let won = r.win_round(g.fusions)
-            Reply { r: .Some(move r), won: .Some(move won) }
-        }
-
-        // The fight
-        "startFight" => Reply { g: .Some(r.start_fight()) }
-        "anger" => Reply { n: .Some(g.anger()) }
-        "matches" => yes(garbagetron.matches(g.fi, q.el, q.u.aff))
-        "valueOn" => Reply { n: .Some(g.value_on(q.v, q.el, q.u.aff)) }
-        "describe" => Reply { text: g.describe(q.c, q.u.aff) }
-        "fuse" => Reply { c: .Some(garbagetron.fuse(q.c, q.d)) }
-        "canImprovise" => yes(g.can_improvise(q.u))
-        "canReinforce" => yes(g.can_reinforce(q.u, q.c))
-        "canJig" => yes(g.can_jig(q.u))
-        "play" => {
-            let ok = g.play(q.i, q.j)
-            fought(move g, ok)
-        }
-        "improvise" => {
-            let .Some(other) = q.at else { return yes(false) }
-            let ok = g.improvise(q.i, q.j, other)
-            fought(move g, ok)
-        }
-        "reinforce" => {
-            let ok = g.reinforce(q.i, q.j)
-            fought(move g, ok)
-        }
-        "useJig" => {
-            let ok = g.use_jig(q.i)
-            fought(move g, ok)
-        }
-        "endTurn" => {
-            g.end_turn()
-            fought(move g, true)
-        }
-        _ => Reply { error: "unknown rule ${q.op}" }
+/// Draws the screen and forgets what is only shown once.
+priv fn show(mut s: garbagetron.screens.Game) -> Reply {
+    let html = s.html()
+    let top = s.top
+    s.top = false
+    s.hm = false
+    s.hf = false
+    s.fx = ""
+    let idle = s.g.is_none()
+    Reply {
+        html
+        save: std.json.encode(s)
+        top
+        fight: s.fighting()
+        packs: idle && s.moving.is_none()
+        swipe: idle && s.h.focus == .Home && s.r.drones.len() > 1
+        open: s.sel
     }
 }
 
-/// Reads a JSON request and writes a JSON reply into `out`. Returns the reply's length, or 0 if it
-/// doesn't fit.
-@export("garbagetron_call")
-pub fn call(request: [u8], mut out: [u8]) -> u32 needs { Host } {
+pub fn answer(mut s: garbagetron.screens.Game, e: Event) -> Reply needs { garbagetron.Dice } {
+    match e.op {
+        // Words for something being dragged. Nothing changes yet
+        "tell" => return Reply { text: s.tell(e.id ?? 0, garbagetron.screens.place(e.to)) }
+        "aim" => return Reply { text: s.aim(e.id ?? 0, e.on, e.yes) }
+        "mates" => return Reply { mates: s.mates(e.id ?? 0) }
+        // Holding a dragged pack over a place brings it into focus, without redrawing: that would end the drag
+        "hold" => {
+            s.hold(garbagetron.screens.place(e.to))
+            return Reply { text: s.tell(e.id ?? 0, garbagetron.screens.place(e.to)) }
+        }
+        _ => {}
+    }
+    if happen(mut s, e) { show(mut s) } else { Reply {} }
+}
+
+/// Opens a saved game, or a new one, and returns a handle to it.
+@export("garbagetron_open")
+pub fn open(save: [u8]) -> u64 needs { Host } {
+    provide { Page } {
+        std.hot.box_new<garbagetron.screens.Game>(garbagetron.screens.resume(std.text.from_utf8_slice(save) ?? ""))
+    }
+}
+
+/// Takes an event in JSON and writes a reply into `out`. Returns the reply's length. If that is more than
+/// `out` holds, only what fits was written.
+@export("garbagetron_event")
+pub fn event(handle: u64, request: [u8], mut out: [u8]) -> u32 needs { Host } {
     let reply = try {
-        let q = std.json.decode_bytes<Request>(request)?
-        provide { Page } { answer(q) }
+        let e = std.json.decode_bytes<Event>(request)?
+        let .Some(s) = std.hot.try_box_take<garbagetron.screens.Game>(handle) else { return 0 }
+        let r = provide { Page } { answer(mut s, e) }
+        std.hot.box_put<garbagetron.screens.Game>(handle, move s)
+        r
     } catch {
         e => Reply { error: std.json.Bad.format(e) }
     }
     let text = std.json.encode(reply)
-    if text.len() > out.len() { return 0 }
-    for i in 0..text.len() { out[i] = text.byte(i) }
+    for i in 0..std.num.min(text.len(), out.len()) { out[i] = text.byte(i) }
     text.len().to_u32()
 }
 

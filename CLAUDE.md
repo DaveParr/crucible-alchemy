@@ -5,17 +5,20 @@ Original design notes: `docs/design-notes.md`. Treat them as the source of inten
 
 ## Commands
 
-- `npm test`: rules tests (Node 20+, no dependencies to install)
-- `npm run sim`: how far whole runs get with different spending plans
-- `npm run bundle`: single-file web version in `dist/garbagetron.html`
-- `blood/build.sh`: checks and tests the Blood rules, then builds `dist/garbagetron.wasm` and `dist/garbagetron-blood.html`
-- `ENGINE=blood npm test`, `ENGINE=blood npm run sim -- 20`: the same tests and simulator on the Blood rules
-- `node tools/compare-ui.js 3 500`: taps through both versions side by side and compares the screens (Playwright)
-- `python3 test/ui.py`: click-through at phone size (Playwright and Chrome)
+- `npm test`: the tests of the rules and screens, in Blood
+- `npm run build` (`blood/build.sh`): checks, lints, tests, then builds `web/game.js` and `dist/garbagetron.html`.
+  `blood/build.sh quick` skips the checks
+- `npm run test:page`: plays the built page by touch at phone size (Node, Playwright and Chromium)
+- `npm run sim -- 3000`: how far whole runs get with different spending plans. Add settings such as `drone=6 hand=4`, `nofuse`,
+  `nopolish`, `plan=5` or `seed=2`
 - `android/build-apk.sh`: signed APK in `dist/` on Ubuntu/Debian, no Google downloads
 - `cd android && ./gradlew assembleRelease`: same app through the normal Android toolchain
 
-To play, open `web/index.html` in a browser. There is no build step.
+All but the Android ones need Blood 0.0.26, Clang 16+ and `wasm-ld`. To install Blood, clone
+https://github.com/anomalyco/blood, run `sh tools/install/install.sh --version 0.0.26` in it, and put `~/.blood/bin` on the `PATH`.
+
+To play, open `web/index.html` in a browser. The built game is in Git, so that needs no build. After changing anything in
+`blood/`, build and commit `web/game.js` too: the page and the Android app only see what was built.
 
 ## Commits
 
@@ -23,17 +26,21 @@ Use [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/): `typ
 
 ## Layout
 
-- `web/engine.js`: all rules, no DOM. Browser globals, also exported for Node.
-- `web/ui.js`: one state object `S`, redrawn in full after each action. `act` maps `data-a` attributes to actions.
-  - Preparing happens in the hangar, one scene with a camera. `S.h.focus` is home, circle, bench or core, and CSS moves the
-    camera. `S.h.alt`, `stg`, `plug` and `cor` are packs placed in a spot. Nothing burns until that spot's button is pressed.
-  - `drop(id, to)` handles both dragging and tapping. The page is never redrawn during a drag, because removing the touched
-    element ends the touch.
+The game is written in [Blood](https://github.com/anomalyco/blood), a pre-alpha language, and runs as WebAssembly.
+
+- `blood/rules/`: every rule. Chance comes in through the `Dice` service, so tests can replay a run.
+- `blood/screens/`: everything the player sees and does.
+  - `game.blood`: `Game` is all the game remembers, and also the saved game. `Game.act` maps each button's `data-a` to a move.
+    `Game.drop` handles both dragging and tapping. Preparing happens in the hangar, one scene with a camera: `h.focus` is home,
+    circle, bench or core. `h.alt`, `stg`, `plug` and `cor` are packs placed in a spot. Nothing burns until its button is pressed.
+  - `hangar.blood` and `battle.blood`: write each screen as HTML, in full after each move. `art.blood` has the drawings.
+- `blood/web/`: the module's entry points. The page sends an event in JSON and gets back the next screen and the save.
+- `blood/sim/`: the balance simulator, a native program.
+- `web/page.js`: the only JavaScript. A browser can't start WebAssembly, touch the page or keep a save without some. It knows no
+  rules and draws no screens: it passes on taps and keys, moves what is being dragged, animates cards and stores the save.
+  The page is never redrawn during a drag, because removing the touched element ends the touch.
+- `web/game.js`: built from `blood/`. Don't edit it.
 - `web/style.css`, `web/fonts/`: look and bundled fonts.
-- `blood/`: the same rules in [Blood](https://github.com/anomalyco/blood), a pre-alpha language. The JavaScript rules are still
-  the ones the game and the Android app ship.
-  - `rules/`: every rule, with native tests. `web/`: the module's single JSON entry point.
-  - `host.js`: puts the module behind the same functions as `web/engine.js`, so `ui.js` runs unchanged on either.
 - `android/`: a WebView wrapper that ships `web/` as its assets.
 
 ## Rules
@@ -55,18 +62,12 @@ A pack can be loaded into a drone, where it stays and is reusable, or burned for
 
 Each drone has its own deck, made of the packs loaded in it, and needs 10 cards to fly. Cards from packs that match its
 affinity count double, so a specialised drone can fly on one untouched pack. Extra packs are allowed. Each turn every
-drone draws 4 of its cards and plays 2.
+drone draws one card for each pack loaded in it, and plays 2.
 Affinity gives matching cards +50% value, unless the opponent has that element.
 A burn is refused if it would leave too few cards to fly any drone.
 Drones can't be lost. The run ends when the ship's hull reaches 0.
 
-### Only in the Blood version
-
-Each drone draws one card per turn for every pack loaded in it, instead of 4. Asked for by the designer. `hand: 0` in the
-settings means this, and any other number fixes the draw. The comparison tests set both versions to 4.
-
-In 800 runs per plan, changing only this made most plans worse. Saving for a drone fell from 13.1 wins to 4.6 and affinity then
-upgrades from 4.5 to 1.9, while loading every pack rose from 2.6 to 3.4. The simulated player wasn't taught the new rule.
+The draw was asked for by the designer. `hand: 0` in the settings means one per pack, and any other number fixes it.
 
 ### Fusions
 
@@ -126,22 +127,23 @@ draws and plays only its own cards; hull repairs fully; runs are endless; polish
 **Placeholders Claude made up:** Water and Earth roles, card effects and numbers, cards drawn and played, the match
 bonus, the opponents and how they scale, all names and art.
 
-## Balance so far (2,000 runs per plan, simple greedy player that always fights polished enemies)
+## Balance so far (3,000 runs per plan, simple greedy player that always fights polished enemies)
 
-Measured on v0.9, when a new drone cost 10 packs. At 5 packs, 3,000 runs saving for a drone first averaged 12.1 wins and beat
-the first boss 81% of the time. Making that boss tougher is an open question for the designer.
+| Plan | Average wins | Beat first boss | More wins after it | With the old draw of 4 |
+| --- | --- | --- | --- | --- |
+| Load every pack | 3.3 | 15% | 2.4 | 2.7 |
+| Load the best, burn nothing | 1.8 | 1% | 0.6 | 3.1 |
+| Upgrade packs | 2.9 | 17% | 2.7 | 4.2 |
+| Affinity, then upgrades | 1.8 | 7% | 1.9 | 4.6 |
+| Affinity, then load all | 2.5 | 15% | 2.5 | 2.9 |
+| Save for a second drone | 5.2 | 31% | 9.9 | 12.1 |
+| All drones, then share out | 5.1 | 31% | 9.5 | 12.7 |
 
-| Plan | Average wins | Beat first boss | More wins after it |
-| --- | --- | --- | --- |
-| Load every pack | 2.6 | 1% | 0.4 |
-| Load the best, burn nothing | 3.1 | 14% | 1.9 |
-| Upgrade packs | 4.0 | 36% | 2.4 |
-| Affinity, then upgrades | 4.7 | 42% | 3.9 |
-| Save for a second drone | 3.3 | 14% | 3.3 |
-
+- Drawing by pack made the game harder for every plan except loading everything. A specialised drone on one or two packs
+  sees very few cards, so affinity is now a weak plan. Enemies haven't been adjusted. That is a question for the designer.
 - One pack can no longer be upgraded forever. When Earth always added 2, 40 spare packs took a pack's average card from
   about 3.5 to 20. Regenerating the range caps that near 9 by itself, and near 7 with risky repeats.
-- Always fighting polished enemies costs this player a little. Compare with `npm run sim -- 1500 nopolish`.
+- Always fighting polished enemies costs this player a little. Compare with `npm run sim -- 3000 nopolish`.
 - The player picks discoveries at random, never uses Re-etch or Transplant, only uses Earth on packs with a maximum of 9
   or less, and won't take more than a 26% risk.
 
@@ -171,16 +173,15 @@ the first boss 81% of the time. Making that boss tougher is an open question for
 
 ## Watch out for
 
-- The rules exist twice, and differ in one way: see "Only in the Blood version". For anything else, change `web/engine.js` and `blood/rules/` together, run `blood/build.sh`, then `npm test`: it plays random
-  runs on both with the same dice and fails on the first difference. `RUNS=300 node --test test/blood.test.js` plays more.
-- Blood has no backward compatibility before 1.0, so `blood/workspace.blood` pins 0.0.26. Install that version with
-  `tools/install/install.sh --version 0.0.26` from its repository. It also needs Clang 16+ and `wasm-ld`.
-- `ui.js` stays JavaScript because the screens are HTML and CSS. Blood has its own interface library, `ui`, with browser and Android
-  hosts, but using it means redrawing every screen, and its browser host is itself JavaScript.
-- The Blood version saves under `packlab5-blood`, since the two versions' rules differ.
-- `test/ui.py` was last updated for v0.9. The battle screen and tapping a pack changed in v0.10, so expect it to need updating.
-- Raise `RULES` in `web/engine.js` whenever a rule changes. Runs begun under an older number then offer a fresh start.
-- Saves are in localStorage under `packlab5`. If the shape of `S` changes, change `KEY` in `web/ui.js` or convert old saves.
+- Blood has no backward compatibility before 1.0, so `blood/workspace.blood` pins 0.0.26. Upgrading may mean changing code.
+- The screens are HTML and CSS written by Blood. Blood also has an interface library of its own, `ui`, with browser and Android
+  hosts, but it would mean drawing every screen again, and its browser host is itself JavaScript.
+- The build turns WebAssembly's SIMD instructions off, because older Android web views can't run them.
+- If the module crashes, the page goes back to the last save.
+- The JavaScript rules and screens are in Git up to `cc0f424`. The Blood version was compared with them screen by screen before they went.
+- Raise `RULES` in `blood/rules/data.blood` whenever a rule changes. Runs begun under an older number then offer a fresh start.
+- Saves are in localStorage under `packlab6`. New fields in `Game` need a default, so that older saves still open. `resume` in
+  `game.blood` converts saves from the JavaScript versions, `packlab5` and `packlab5-blood`. They are left where they were.
 - The version number is in `package.json`, `android/app/build.gradle` and `android/build-apk.sh`. Raise all three for each
   release, add it to `CHANGELOG.md` and tag the commit.
 - `android/test-key.jks` (password `android`) is a throwaway and is not in Git. Copy it into `android/` before building.

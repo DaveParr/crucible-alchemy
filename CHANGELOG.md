@@ -6,12 +6,13 @@ history was reconstructed on 2026-12-29 from that chat and the files that surviv
 **Code kept** means the linked commit holds the files for that version. **Notes only** means the code for that version was
 overwritten by later ones and could not be recovered. Its changes are in the next version whose code was kept.
 
-## Unreleased
+## 0.13.0 - 2026-12-29
 
-- The rules also exist in Blood, built to WebAssembly, and can be played in `dist/garbagetron-blood.html`. The game itself, the
-  Android app and the JavaScript rules are unchanged.
-- In the Blood version only, each drone draws one card per turn for every pack loaded in it, instead of 4. The hangar shows how
-  many, and Tuning can still fix the number.
+- Each drone draws one card per turn for every pack loaded in it, instead of 4. The hangar shows how many, and Tuning can still
+  fix the number. Runs in progress switch over, and offer a fresh start.
+- The whole game is now written in Blood: rules, screens, tests and simulator. The JavaScript versions are gone, apart from a
+  small script that connects the page. It looks and plays the same.
+- Saves from 0.12 still open.
 
 ## 0.12.0 - 2026-12-28
 

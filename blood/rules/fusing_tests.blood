@@ -1,0 +1,225 @@
+namespace garbagetron
+
+priv fn marked(mark: Mark, src: str, pid: u64) -> Card {
+    Card { v: 4, fx: .Some(.Blast), el: .Some(.Fire), mark: .Some(mark), src: src.clone(), pid: .Some(pid) }
+}
+
+/// A run and its fight, with a tough opponent and only these cards in play.
+priv fn battle(move hand: Vec<Card>, found: [Discovery]) -> (Run, Fight) needs { Dice } {
+    let r = new_run(Settings {})
+    for d in found { r.found.push(d) }
+    let g = r.start_fight()
+    g.fi = 1
+    g.foe.hp = 999
+    g.foe.max = 999
+    g.units[0].hand = move hand
+    g.units[0].draw = []
+    g.units[0].disc = []
+    (r, g)
+}
+
+/// A win against whoever is next, without a fight.
+priv fn win(mut r: Run) -> Winnings needs { Dice } { r.win_round([]) }
+
+test "only the five real symbols can be made, from two different marks" {
+    let made: Vec<Symbol> = []
+    for a in MARKS {
+        for b in MARKS {
+            if fusion_of(a, b) is .Some(s) {
+                assert a != b
+                assert fusion_of(b, a) == .Some(s)
+                if !made.contains(s) { made.push(s) }
+            }
+        }
+    }
+    assert made.len() == 5
+    assert fusion_of(.Dart, .Circle) == .Some(.Iron)
+}
+
+test "improvising plays both cards for one action, once per turn, and adds Spare Parts" {
+    provide { Dice.Seeded(1) } {
+        let hand: Vec<Card> = [marked(.Circle, "0:0", 0), marked(.Dart, "0:1", 0), marked(.Circle, "0:2", 0), marked(.Bar, "0:3", 0)]
+        let (_, g) = battle(hand, [.Improvise])
+        assert !g.improvise(0, 0, 2)
+        assert g.improvise(0, 0, 1)
+        assert g.foe.hp == 999 - 12
+        assert g.units[0].plays == 1
+        assert g.units[0].disc[1].spare
+        assert !g.improvise(0, 0, 1)
+    }
+}
+
+test "a fusion cannot be fused again" {
+    let f = fuse(marked(.Circle, "0:0", 0), marked(.Dart, "0:1", 0))
+    assert fuses(f, marked(.Circle, "0:2", 0)).is_none()
+}
+
+test "fusions left alone cost both cards, and reinforced ones are kept" {
+    provide { Dice.Seeded(2) } {
+        let (r, g) = battle([marked(.Circle, "0:0", 0), marked(.Dart, "1:0", 1)], [.Improvise])
+        assert g.improvise(0, 0, 1)
+        let lost = r.clone()
+        let w = lost.win_round(g.fusions)
+        assert w.kept.len() == 0
+        assert w.lost == 2
+        assert [p.cards.len() for p in lost.packs[0..3]] == [4, 4, 5]
+
+        // The hand needs Spare Parts as well as the fusion
+        let used = std.mem.take(mut g.units[0].disc)
+        g.units[0].hand = [used[0].clone()]
+        assert !g.reinforce(0, 0)
+        g.units[0].hand.push(used[1].clone())
+        assert g.reinforce(0, 0)
+        assert g.units[0].plays == 0
+        assert g.units[0].hand.len() == 1
+        let won = r.win_round(g.fusions)
+        assert won.kept == [Kept { fusion: .Iron, name: "Iron Twin Blast" }]
+        assert won.lost == 0
+        let kept: Vec<Card> = [c.clone() for c in r.packs[0].cards if c.fusion.is_some()]
+        assert kept.len() == 1
+        assert kept[0].v == 8
+        r.packs[0].combine(.Earth)
+        for c in r.packs[0].cards { if c.bits.len() == 2 { assert c.v == c.bits[0].v + c.bits[1].v } }
+    }
+}
+
+test "a run can go on after a win, even if every card was fused away" {
+    provide { Dice.Seeded(3) } {
+        let r = new_run(Settings {})
+        let all: Vec<Fusion> = []
+        for p in 0..3 { for i in 0..5 { all.push(Fusion { src: ["$p:$i"] }) } }
+        let _ = r.win_round(all)
+        assert card_count(r.packs) >= 10
+    }
+}
+
+test "improvise is locked until the first boss is beaten" {
+    provide { Dice.Seeded(4) } {
+        let (r, g) = battle([marked(.Circle, "0:0", 0), marked(.Dart, "0:1", 0)], [])
+        assert !g.improvise(0, 0, 1)
+        for _ in 0..3 { assert win(mut r).prize.is_none() }
+        assert win(mut r).prize == .Some(.Improvise)
+        for _ in 0..4 { let _ = win(mut r) }
+        assert r.found == [.Improvise, .Weld]
+        assert new_run(Settings {}).found.len() == 0
+    }
+}
+
+test "a polished opponent is offered once per act from act 2, and is optional" (seed: u64) {
+    provide { Dice.Seeded(seed) } {
+        let r = new_run(Settings {})
+        let acts: Vec<u64> = []
+        for _ in 0..16 {
+            if r.rare.is_some() {
+                acts.push(r.act())
+                let usual = r.opponent()
+                r.choose_polished(true)
+                assert r.opponent().hard
+                assert r.opponent().n.starts_with("Polished")
+                r.choose_polished(false)
+                assert r.opponent() == usual
+            }
+            let _ = win(mut r)
+        }
+        assert acts == [2, 3, 4]
+    }
+}
+
+test "beating a polished opponent gives one choice of two" {
+    provide { Dice.Seeded(5) } {
+        let r = new_run(Settings {})
+        r.rare = .Some(0)
+        r.hard = true
+        let _ = win(mut r)
+        assert r.offer.len() == 2
+        assert !r.discover(.Weld)
+        let first = r.offer[0]
+        assert r.discover(first)
+        assert r.offer.len() == 0
+        assert r.found == [first]
+    }
+}
+
+test "with nothing left to discover, polished opponents pay 2 more packs" {
+    provide { Dice.Seeded(6) } {
+        let r = new_run(Settings {})
+        r.found = [.Jig, .Etch, .Transplant]
+        r.rare = .Some(0)
+        r.hard = true
+        let w = win(mut r)
+        assert w.extra == 2
+        assert w.packs.len() == 4
+        assert r.offer.len() == 0
+    }
+}
+
+test "a win gives 2 packs" {
+    provide { Dice.Seeded(7) } {
+        let r = new_run(Settings {})
+        let _ = win(mut r)
+        assert r.packs.len() == 5
+        assert r.round == 2
+    }
+}
+
+test "jig redraws a fusion and Spare Parts once per battle" {
+    provide { Dice.Seeded(8) } {
+        let r = new_run(Settings { hand: 4 })
+        r.found = [.Improvise, .Jig]
+        let g = r.start_fight()
+        let f = fuse(marked(.Circle, "0:0", 0), marked(.Dart, "0:1", 0))
+        g.units[0].disc.push(move f)
+        g.units[0].disc.push(Card { spare: true })
+        assert g.use_jig(0)
+        let u = g.units[0].clone()
+        assert u.hand[0].loose()
+        assert u.hand[1].spare
+        assert u.hand.len() == 4
+        assert u.hand.len() + u.draw.len() + u.disc.len() == 17
+        assert !g.use_jig(0)
+    }
+}
+
+test "transplant moves only fusions, and never empties a pack" {
+    provide { Dice.Seeded(9) } {
+        let r = new_run(Settings {})
+        r.found = [.Transplant]
+        let f = fuse(marked(.Circle, "0:0", 0), marked(.Dart, "0:1", 0))
+        f.solid = true
+        r.packs[0].cards.push(f.clone())
+        assert !r.move_fusion(0, 0, 1)
+        assert r.move_fusion(0, 5, 1)
+        assert r.packs[1].cards.len() == 6
+        r.packs[0].cards = [move f]
+        assert !r.move_fusion(0, 0, 1)
+    }
+}
+
+test "affinity boosts matching cards, unless the opponent shares the element" {
+    provide { Dice.Seeded(10) } {
+        let (_, g) = battle([], [])
+        assert g.value_on(4, .Some(.Fire), .Some(.Fire)) == 6
+        assert g.value_on(4, .Some(.Fire), .None) == 4
+        g.fi = 0
+        assert g.value_on(4, .Some(.Fire), .Some(.Fire)) == 4
+    }
+}
+
+test "each drone plays 2 of its own cards a turn" {
+    provide { Dice.Seeded(11) } {
+        let (_, g) = battle([marked(.Bar, "0:0", 0), marked(.Bar, "0:1", 0), marked(.Bar, "0:2", 0)], [])
+        assert g.play(0, 0)
+        assert g.play(0, 0)
+        assert !g.play(0, 0)
+    }
+}
+
+priv fn at(round: u64) -> Opponent { Run { round, foe: .Some(0) }.opponent() }
+
+test "opponents grow, bosses come every 4 rounds and stand out" {
+    assert at(1).hp == faction(0).hp
+    assert at(3).hp > at(2).hp
+    assert at(7).hp > at(6).hp
+    assert [at(n).boss for n in 3..6] == [false, true, false]
+    assert at(4).hp > at(5).hp
+}

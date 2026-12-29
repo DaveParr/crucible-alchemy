@@ -3,12 +3,12 @@
 Every version of the game, newest first, in UTC dates. The game was built in a chat before this repository existed, so the
 history was reconstructed on 2026-12-29 from that chat and the files that survived.
 
-**Code kept** means the files are in the commit tagged with that version. **Notes only** means the code for that version was
+**Code kept** means the linked commit holds the files for that version. **Notes only** means the code for that version was
 overwritten by later ones and could not be recovered. Its changes are in the next version whose code was kept.
 
 ## 0.12.0 - 2026-12-28
 
-*Code kept*
+*Code kept in [b01947d](https://github.com/DaveParr/crucible-alchemy/tree/b01947d8a12b3d347133af320d112a6e34084150)*
 
 - New drones cost 5, 10, then 15 packs. Runs in progress switch to the new cost.
 
@@ -29,7 +29,7 @@ overwritten by later ones and could not be recovered. Its changes are in the nex
 
 ## 0.9.0 - 2026-12-28
 
-*Code kept*
+*Code kept in [d684862](https://github.com/DaveParr/crucible-alchemy/tree/d684862afcddfcad1edaaa780295904388e01e6f)*
 
 - The prepare screen is now a hangar: drag packs onto the drone, the alchemy circle or the workbench.
 - Affinity has its own zoomed view with a confirm step.
@@ -131,7 +131,7 @@ overwritten by later ones and could not be recovered. Its changes are in the nex
 
 ## 0.1.0 - 2026-12-26
 
-*Code kept*
+*Code kept in [9a7d41c](https://github.com/DaveParr/crucible-alchemy/tree/9a7d41c8f265e314f90c31a1bbee4076ab72b7cc)*
 
 - First playable prototype: deal eight packs, combine them, pick three drones and fight one of three ships.
 - Fire burns the 2 lowest cards, Air rerolls values, Water rerolls effects, Earth raises the maximum by 2.

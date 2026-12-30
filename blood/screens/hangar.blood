@@ -51,9 +51,17 @@ pub fn bars(p: garbagetron.Pack, class: str) -> str {
     "<div class='curve $class' aria-hidden='true'>${std.text.join(each, "")}</div>"
 }
 
-pub fn drone_art(aff: Option<garbagetron.Element>) -> str {
-    let c = if aff is .Some(el) { tag(el) } else { "none" }
-    "<svg class='d $c' viewBox='0 0 120 72' aria-hidden='true'>$DRONE</svg>"
+/// Where web/drones.js draws a drone in 3D. `spot` says which one it is, so that it carries on moving when the
+/// screen is written again, and starts with the kind of place: `pad`, `bench` or `wing`.
+pub fn drone_art(aff: Option<garbagetron.Element>, spot: str, built: u64 = 10) -> str {
+    let kind: u64 = match aff {
+        .None => 0
+        .Some(.Fire) => 1
+        .Some(.Air) => 2
+        .Some(.Water) => 3
+        .Some(.Earth) => 4
+    }
+    "<canvas class='d' data-drone='$kind' data-spot='$spot' data-built='$built' aria-hidden='true'></canvas>"
 }
 
 /// What an opponent's ship looks like.
@@ -248,15 +256,6 @@ priv fn Game.bench_html(s: Game) -> str {
     let cost = r.drone_cost()
     let plug = s.pack(s.h.plug)
     let built = std.num.min(9, r.fund * 10 / std.num.max(cost, 1))
-    let parts = ""
-    for i in 0..PARTS.len() {
-        let (path, fill) = PARTS[i]
-        parts.push(if i < built {
-            "<path d='$path' fill='$fill'/>"
-        } else {
-            "<path d='$path' fill='#241a2e' stroke='#d3c4dc' stroke-width='1.2' stroke-dasharray='3 2'/>"
-        })
-    }
     let cells = ""
     for i in 0..cost {
         let on = if i < r.fund { "on" } else if i == r.fund && plug.is_some() { "soon" } else { "" }
@@ -266,7 +265,7 @@ priv fn Game.bench_html(s: Game) -> str {
     let many = if cost > 10 { "many" } else { "" }
     let wire = if plug.is_some() { "#f2c230" } else { "#241a2e" }
     let pack = if plug is .Some(p) { s.tile(p, Look { to: "bench", class: "small", style: "left:206px;top:289px" }) } else { "" }
-    "<div class='bench' data-drop='bench'>$BENCH_TOP<path d='M244 276V262Q244 250 230 250H186Q170 250 170 236V186' fill='none' stroke='$wire' stroke-width='7' stroke-linecap='round'/><g transform='translate(62 66) scale(1.8)'>$parts</g><rect class='lines' x='196' y='276' width='96' height='112' rx='10' fill='#241a2e' stroke-width='5'/><path class='lines' d='M228 318V338M260 318V338' stroke-width='8' stroke-linecap='round'/></svg><div class='cells $many' role='img' aria-label='${r.fund} of $cost power'>$cells</div><b class='n power'>$power</b>$pack</div>"
+    "<div class='bench' data-drop='bench'>$BENCH_TOP<path d='M244 276V262Q244 250 230 250H186Q170 250 170 236V186' fill='none' stroke='$wire' stroke-width='7' stroke-linecap='round'/><rect class='lines' x='196' y='276' width='96' height='112' rx='10' fill='#241a2e' stroke-width='5'/><path class='lines' d='M228 318V338M260 318V338' stroke-width='8' stroke-linecap='round'/></svg>${drone_art(.None, "bench", built)}<div class='cells $many' role='img' aria-label='${r.fund} of $cost power'>$cells</div><b class='n power'>$power</b>$pack</div>"
 }
 
 priv fn Game.drone_html(s: Game) -> str {
@@ -277,7 +276,6 @@ priv fn Game.drone_html(s: Game) -> str {
     let need = r.o.min_cards
     let all = loaded(r, pad)
     let have = garbagetron.power(all, d.aff)
-    let body = if d.aff is .Some(el) { "var(--${tag(el)})" } else { "#a58fb3" }
     let aff = if d.aff is .Some(el) { garbagetron.bare(el) } else { "No affinity" }
     let core = ""
     for i in 0..r.o.affinity {
@@ -294,7 +292,7 @@ priv fn Game.drone_html(s: Game) -> str {
     let plays = "<span>Plays ${r.acts(pad)}</span>"
     let next = (pad + 1) % r.drones.len()
     let swap = if r.drones.len() > 1 { "<button class='swap' data-a='pad:$next'>${drone_name(next)}$ARROW</button>" } else { "" }
-    "<div class='padzone' data-drop='bay'></div>$BIG_TOP<path d='M26 32Q60 14 94 32L86 58Q60 68 34 58Z' fill='$body'/>$BIG_END<div class='core' data-drop='core' role='img' aria-label='$name core, ${d.burned.len()} of ${r.o.affinity} packs burned'>$core</div><div class='coreslot'>$slot</div><div class='onpad' data-drop='bay'>$on</div><div class='tag'><b class='n'>$name</b><span>$aff</span><span class='$fit'>$have cards<br>needs $need</span>$plays</div>$swap"
+    "<div class='padzone' data-drop='bay'></div>${drone_art(d.aff, "pad")}<div class='core' data-drop='core' role='img' aria-label='$name core, ${d.burned.len()} of ${r.o.affinity} packs burned'>$core</div><div class='coreslot'>$slot</div><div class='onpad' data-drop='bay'>$on</div><div class='tag'><b class='n'>$name</b><span>$aff</span><span class='$fit'>$have cards<br>needs $need</span>$plays</div>$swap"
 }
 
 const COVERS: str = "<button class='cover left' data-a='focus:1' data-drop='circle'><b class='n'>Change a pack</b></button><button class='cover right' data-a='focus:2' data-drop='bench'><b class='n'>Build a drone</b></button><button class='cover mid' data-a='focus:3' data-drop='core' aria-label='Open the affinity core'></button>"

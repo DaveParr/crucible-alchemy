@@ -1,0 +1,329 @@
+namespace garbagetron.drones
+
+/// The affinities as the page numbers them: 0 is the base, with none, then fire, air, water and earth.
+pub const KINDS: u32 = 5
+
+pub fn build(kind: u32) -> Model {
+    let m = Model {}
+    match kind {
+        1 => m.furnace()
+        2 => m.watchtower()
+        3 => m.sounder()
+        4 => m.bedrock()
+        _ => m.blank()
+    }
+    m
+}
+
+/// The base: a plain shell with one rotor, an empty core, and capped mounts where a structure will go.
+fn Model.blank(mut m: Model) {
+    m.sheet(0.95, -1.75, 0.95, .Shadow, 0)
+    m.solid(
+        [
+            Ring { y: -1.0, x: 0.36, z: 0.36 }, Ring { y: -0.82, x: 0.66, z: 0.66 }, Ring { y: -0.45, x: 0.88, z: 0.88 }, Ring { y: -0.05, x: 0.93, z: 0.93 },
+            Ring { y: 0.35, x: 0.84, z: 0.84 }, Ring { y: 0.7, x: 0.62, z: 0.62 }, Ring { y: 0.9, x: 0.36, z: 0.36 },
+        ],
+        14, put(0.0, 0.0, 0.0), .Hull,
+    )
+    m.hoop(0.97, 0.86, 0.09, put(0.0, -0.08, 0.0), .Steel, BODY, 14)
+    m.heart(at(0.0, 0.0, 0.9), FRONT, 0.36, .Rubber)
+    m.lamp(at(0.42, -0.52, 0.76), at(0.3, -0.15, 1.0), 0.1)
+    // One rotor in a light guard
+    m.drum(0.2, 0.3, put(0.0, 0.86, 0.0), .Iron, BODY, 10)
+    m.hoop(1.14, 1.07, 0.12, put(0.0, 1.2, 0.0), .Second, BODY, 20)
+    for k in 0..4 {
+        let t = k.to_f32() * 1.571 + 0.785
+        m.strut(at(0.5 * t.sin(), 0.72, 0.5 * t.cos()), at(1.1 * t.sin(), 1.24, 1.1 * t.cos()), 0.04, .Steel)
+    }
+    m.blades(at(0.0, 1.28, 0.0), 1.02, 3, 19.0)
+    // Capped mounts at the sides and back
+    for k in 0..3 {
+        let t = k.to_f32() * 1.571 + 1.571
+        let d = at(t.sin(), 0.0, t.cos())
+        m.drum(0.27, 0.16, aim(d.scale(0.86).add(at(0.0, 0.12, 0.0)), d), .Iron, BODY, 10)
+        m.drum(0.13, 0.08, aim(d.scale(1.01).add(at(0.0, 0.12, 0.0)), d), .Steel, BODY, 6)
+    }
+    // Three short legs
+    for k in 0..3 {
+        let t = k.to_f32() * 2.094 + 0.5
+        m.strut(at(0.5 * t.sin(), -0.78, 0.5 * t.cos()), at(0.72 * t.sin(), -1.38, 0.72 * t.cos()), 0.065, .Steel)
+        m.drum(0.15, 0.08, put(0.72 * t.sin(), -1.44, 0.72 * t.cos()), .Rubber, BODY, 8)
+    }
+}
+
+/// Fire: a riveted pressure barrel on skids, stoked and flown by three rockets.
+fn Model.furnace(mut m: Model) {
+    m.sheet(1.45, -2.1, 0.95, .Shadow, 0)
+    m.solid(
+        [
+            Ring { y: -1.25, x: 0.62, z: 0.62 }, Ring { y: -1.1, x: 0.98, z: 0.98 }, Ring { y: 0.95, x: 0.98, z: 0.98 }, Ring { y: 1.2, x: 0.84, z: 0.84 },
+            Ring { y: 1.4, x: 0.5, z: 0.5 },
+        ],
+        16, ahead(0.0, -0.1, 0.0), .Hull,
+    )
+    // Straps
+    for k in 0..3 { m.hoop(1.04, 0.95, 0.12, ahead(0.0, -0.1, k.to_f32() * 0.82 - 0.9), if k == 1 { .Mark } else { .Steel }, BODY, 16) }
+    // Porthole and hatch wheel
+    m.heart(at(0.0, 0.0, 1.3), FRONT, 0.33, .Core)
+    m.lamp(at(-0.62, -0.55, 1.18), FRONT, 0.15)
+    m.lamp(at(0.6, -0.6, 1.16), FRONT, 0.1)
+    // Lifting ducts
+    for i in 0..2 {
+        let s = side(i)
+        m.strut(at(s * 0.8, 0.15, 0.25), at(s * 1.6, 0.32, 0.25), 0.11, .Iron)
+        m.strut(at(s * 0.55, -0.9, 0.7), at(s * 0.85, -1.62, 0.85), 0.06, .Steel)
+        m.strut(at(s * 0.55, -0.9, -0.6), at(s * 0.85, -1.62, -0.75), 0.06, .Steel)
+        m.strut(at(s * 0.85, -1.65, -1.1), at(s * 0.85, -1.65, 1.2), 0.08, .Iron)
+        m.strut(at(s * 0.85, -1.65, 1.2), at(s * 0.85, -1.42, 1.42), 0.08, .Iron)
+    }
+    // Chimney, gauge and pipework, all on one side
+    m.cone(0.2, 0.17, 0.75, put(-0.42, 0.72, -0.55), .Iron, BODY, 10)
+    m.hoop(0.25, 0.13, 0.14, put(-0.42, 1.42, -0.55), .Steel, BODY, 10)
+    m.drum(0.16, 0.16, aim(at(0.55, 0.72, 0.35), at(0.55, 0.8, 0.3)), .Brass)
+    m.cable(at(-0.42, 0.95, -0.4), at(-0.5, 0.75, 0.75), -0.16, 0.05, .Steel)
+    m.cable(at(0.2, 0.9, -0.8), at(0.45, 0.8, 0.8), -0.12, 0.045, .Rubber)
+    m.drum(0.2, 0.9, ahead(0.95, -0.72, -0.5), .Second, BODY, 10)
+    m.bars(at(0.0, 0.0, 1.3), FRONT, 0.33)
+    // Embers in the chimneys, the second one shorter
+    m.cone(0.13, 0.13, 0.04, put(-0.42, 1.5, -0.55), .Core, BODY, 10)
+    m.cone(0.15, 0.13, 0.55, put(-0.42, 0.66, -0.98), .Iron, BODY, 10)
+    m.cone(0.1, 0.1, 0.03, put(-0.42, 1.2, -0.98), .Core, BODY, 10)
+    // Rockets: one great bell behind, and a pod on each arm that lifts
+    m.drum(0.62, 0.3, ahead(0.0, -0.1, -1.5), .Iron, BODY, 14)
+    m.nozzle(at(0.0, -0.1, -1.4), at(0.0, -0.08, -1.0), 0.92, 0.85, 1.25, .Second)
+    for k in 0..4 {
+        let t = k.to_f32() * 1.571 + 0.785
+        m.cable(at(0.8 * t.sin(), -0.1 + 0.8 * t.cos(), -0.95), at(0.62 * t.sin(), -0.1 + 0.62 * t.cos(), -1.8), -0.1, 0.055, .Steel)
+    }
+    for i in 0..2 {
+        let s = side(i)
+        m.drum(0.3, 0.62, put(s * 1.72, 0.1, 0.25), .Hull, BODY, 12)
+        m.ball(0.24, 0.16, 0.24, put(s * 1.72, 0.74, 0.25), .Mark, BODY, 10)
+        m.hoop(0.35, 0.28, 0.09, put(s * 1.72, 0.36, 0.25), .Steel, BODY, 12)
+        m.nozzle(at(s * 1.72, 0.14, 0.25), at(s * 0.08, -1.0, 0.0), 0.4, 0.5, 1.2, .Second)
+        m.cable(at(s * 0.7, 0.55, -0.2), at(s * 1.68, 0.66, 0.1), -0.12, 0.04, .Brass)
+    }
+    // Fire doors low on each side, glowing through the slats
+    for i in 0..2 {
+        let place = put(side(i) * 0.93, -0.3, 0.32, 0.0, side(i) * 1.571).mul(put(0.0, 0.0, 0.0, 0.32))
+        m.block(0.34, 0.2, 0.05, place.mul(put(0.0, 0.0, 0.05)), .Iron)
+        for k in 0..3 { m.block(0.27, 0.026, 0.02, place.mul(put(0.0, k.to_f32() * 0.11 - 0.11, 0.1)), .Core) }
+    }
+}
+
+/// Air: a watchtower hung from a patched gas bag and steered by canvas.
+fn Model.watchtower(mut m: Model) {
+    m.sheet(0.95, -2.1, 0.95, .Shadow, 0)
+    // Column
+    m.solid(
+        [
+            Ring { y: -0.9, x: 0.42, z: 0.42 }, Ring { y: -0.7, x: 0.62, z: 0.62 }, Ring { y: 0.0, x: 0.56, z: 0.56 }, Ring { y: 0.12, x: 0.66, z: 0.66 },
+            Ring { y: 0.24, x: 0.66, z: 0.66 },
+        ],
+        6, put(0.0, 0.0, 0.0), .Hull,
+    )
+    // Lamp room
+    m.cone(0.4, 0.4, 0.62, put(0.0, 0.24, 0.0), .Core, BODY, 6)
+    for k in 0..6 {
+        let t = k.to_f32() * 1.0472 + 0.5236
+        m.strut(at(0.56 * t.sin(), 0.2, 0.56 * t.cos()), at(0.56 * t.sin(), 0.9, 0.56 * t.cos()), 0.045, .Iron)
+    }
+    m.hoop(0.66, 0.54, 0.06, put(0.0, 0.52, 0.0), .Iron, BODY, 6)
+    m.solid([Ring { y: 0.86, x: 0.86, z: 0.86 }, Ring { y: 0.94, x: 0.86, z: 0.86 }, Ring { y: 1.2, x: 0.3, z: 0.3 }], 6, put(0.0, 0.0, 0.0), .Second)
+    // Watch camera on a bracket, fuse box and ladder
+    m.strut(at(0.0, -0.3, 0.55), at(0.0, -0.22, 0.86), 0.07, .Iron)
+    m.solid([Ring { y: 0.0, x: 0.2, z: 0.17 }, Ring { y: 0.5, x: 0.23, z: 0.2 }], 8, ahead(0.0, -0.2, 0.76), .Mark)
+    m.cone(0.15, 0.15, 0.04, ahead(0.0, -0.2, 1.25), .Glass, BODY, 12)
+    m.cone(0.05, 0.05, 0.04, ahead(0.1, -0.05, 1.25), .Lamp, BODY, 8)
+    m.block(0.24, 0.32, 0.14, put(-0.66, -0.35, 0.15, 0.0, -1.2), .Second)
+    m.vent(0.6, -0.36, 0.2, 0.22, 0.24, 1.05)
+    m.cable(at(-0.75, -0.62, 0.2), at(-0.32, 0.9, 0.62), 0.2, 0.035, .Rubber)
+    // Bell of the jellyfish: a skirt ring and lines with weights
+    m.hoop(0.8, 0.68, 0.14, put(0.0, -0.98, 0.0), .Iron, BODY, 12)
+    for k in 0..7 {
+        let t = k.to_f32() * 0.898
+        let line = m.joint(at(0.74 * t.sin(), -0.95, 0.74 * t.cos()), .Swing, 1.1 + k.to_f32() * 0.13, 0.13)
+        let long = 0.5 + (k * 5 % 4).to_f32() * 0.14
+        m.strut(at(0.0, 0.0, 0.0), at(0.0, -long, 0.0), 0.026, .Rope, line)
+        if k % 3 == 0 { m.block(0.1, 0.12, 0.1, put(0.0, -long - 0.1, 0.0, 0.0, 0.5), .Mark, line) } else { m.drum(0.075, 0.22, put(0.0, -long - 0.2, 0.0), .Iron, line, 8) }
+    }
+    m.band(at(0.0, 0.18, 0.0), ORIGIN, UP, 3.0, 0.06)
+    // Three canvas vanes on booms
+    for k in 0..3 {
+        let t = k.to_f32() * 2.094 + 1.047 * 3.0
+        let turn = Place.from_rotation_y(t)
+        m.strut(turn.point(at(0.0, -0.55, 0.5)), turn.point(at(0.0, -0.42, 1.62)), 0.035, .Steel)
+        m.strut(turn.point(at(0.0, 0.88, 0.82)), turn.point(at(0.0, -0.4, 1.6)), 0.02, .Rope)
+        m.solid([Ring { y: 0.0, x: 0.016, z: 0.42 }, Ring { y: 0.92, x: 0.012, z: 0.06, dz: -0.36 }], 4, turn.mul(put(0.0, -0.4, 1.16)), if k == 0 { .Mark } else { .Paper })
+    }
+    // A patched gas bag, roped to the roof
+    let up = put(0.0, 1.25, 0.0)
+    m.cone(0.2, 0.2, 0.2, put(0.0, 1.14, 0.0), .Iron, BODY, 10)
+    m.bag(
+        [
+            Ring { y: 0.08, x: 0.2, z: 0.2 }, Ring { y: 0.3, x: 0.44, z: 0.44 }, Ring { y: 0.75, x: 1.12, z: 1.12 }, Ring { y: 1.2, x: 1.45, z: 1.45 },
+            Ring { y: 1.6, x: 1.45, z: 1.45 }, Ring { y: 2.0, x: 1.16, z: 1.16 }, Ring { y: 2.25, x: 0.66, z: 0.66 }, Ring { y: 2.32, x: 0.0, z: 0.0 },
+        ],
+        up,
+    )
+    m.hoop(1.49, 1.4, 0.07, up.mul(put(0.0, 1.36, 0.0)), .Rope, BODY, 15)
+    m.drum(0.2, 0.14, up.mul(put(0.0, 2.27, 0.0)), .Brass, BODY, 10)
+    for k in 0..6 {
+        let t = k.to_f32() * 1.0472
+        m.strut(at(0.88 * t.sin(), 0.9, 0.88 * t.cos()), at(1.47 * t.sin(), 2.62, 1.47 * t.cos()), 0.022, .Rope)
+    }
+    // Two patches sewn on
+    m.block(0.2, 0.17, 0.02, Place.from_rotation_y(0.62).mul(put(0.0, 2.65, 1.47, 0.0, 0.0, 0.2)), .Cloth)
+    m.block(0.15, 0.2, 0.02, Place.from_rotation_y(-1.05).mul(put(0.0, 2.64, 1.47, 0.0, 0.0, -0.15)), .Second)
+    // Wind cups
+    m.strut(at(-0.62, 0.92, -0.42), at(-0.62, 1.22, -0.42), 0.025, .Iron)
+    let cups = m.joint(at(-0.62, 1.24, -0.42), .Spin, 5.0, 0.0)
+    for k in 0..3 {
+        let turn = Place.from_rotation_y(k.to_f32() * 2.094)
+        m.block(0.11, 0.012, 0.012, turn.mul(put(0.12, 0.0, 0.0)), .Steel, cups)
+        m.cone(0.07, 0.02, 0.09, turn.mul(put(0.25, 0.0, -0.04, 1.571)), .Mark, cups)
+    }
+}
+
+/// Water: a pressure hull in a cage, with an arm, tanks and gauges. It stands on four jets.
+fn Model.sounder(mut m: Model) {
+    m.sheet(1.5, -3.0, 0.9, .Shadow, 0)
+    m.ball(0.98, 0.98, 0.98, put(0.0, -0.1, 0.1), .Hull, BODY, 16)
+    m.hoop(1.03, 0.9, 0.16, put(0.0, -0.18, 0.1), .Mark, BODY, 16)
+    // Three ports
+    for k in 0..3 {
+        let t = (k.to_f32() - 1.0) * 0.85
+        let d = at(t.sin(), 0.12, t.cos())
+        let r: f32 = if k == 1 { 0.4 } else { 0.25 }
+        m.hoop(r, r * 0.68, 0.14, aim(at(d.x * 0.9, 0.05, 0.1 + d.z * 0.9), d), .Iron, BODY, 12)
+        m.cone(r * 0.72, r * 0.72, 0.08, aim(at(d.x * 0.97, 0.05, 0.1 + d.z * 0.97), d), if k == 1 { .Core } else { .Glass }, BODY, 12)
+    }
+    // Cage: four uprights, rails top and bottom, all tube
+    for i in 0..2 {
+        let s = side(i)
+        for k in 0..2 {
+            let z: f32 = if k == 0 { 1.1 } else { -1.1 }
+            m.strut(at(s * 1.35, -1.55, z), at(s * 1.35, 1.0, z), 0.075, .Second)
+            m.strut(at(-1.35, side(i) * 1.275 - 0.275, z), at(1.35, side(i) * 1.275 - 0.275, z), 0.07, .Second)
+        }
+        m.strut(at(s * 1.35, 1.0, -1.1), at(s * 1.35, 1.0, 1.1), 0.075, .Second)
+        m.strut(at(s * 1.35, -1.55, -1.1), at(s * 1.35, -1.55, 1.1), 0.09, .Iron)
+        m.strut(at(s * 1.35, -0.2, -1.1), at(s * 1.35, -0.2, 1.1), 0.05, .Steel)
+        m.strut(at(s * 0.85, -0.2, 0.1), at(s * 1.35, -0.2, 0.1), 0.08, .Steel)
+        m.strut(at(s * 1.35, -1.5, -1.05), at(s * 1.35, 0.95, 0.0), 0.045, .Steel)
+        // Side thrusters
+        m.hoop(0.36, 0.3, 0.42, ahead(s * 1.72, -0.55, -0.75), .Hull, BODY, 14)
+        m.drum(0.13, 0.4, ahead(s * 1.72, -0.55, -0.8), .Iron, BODY, 8)
+        m.strut(at(s * 1.35, -0.55, -0.55), at(s * 1.72, -0.55, -0.55), 0.06, .Iron)
+    }
+    // Lamp bar
+    m.strut(at(-1.1, 0.72, 1.15), at(1.1, 0.72, 1.15), 0.05, .Iron)
+    for k in 0..4 { m.lamp(at(k.to_f32() * 0.56 - 0.84, 0.72, 1.24), at(0.0, -0.2, 1.0), if k == 1 { 0.17 } else { 0.12 }) }
+    // Arm
+    let arm = m.joint(at(0.95, -1.15, 1.05), .Swing, 0.9, 0.05)
+    m.drum(0.17, 0.24, put(0.0, -0.12, 0.0), .Iron, arm, 8)
+    m.strut(at(0.0, 0.0, 0.0), at(0.12, 0.3, 0.62), 0.09, .Mark, arm)
+    m.ball(0.13, 0.13, 0.13, put(0.12, 0.3, 0.62), .Iron, arm, 8)
+    m.strut(at(0.12, 0.3, 0.62), at(-0.12, -0.15, 1.1), 0.07, .Steel, arm)
+    for i in 0..2 { m.cone(0.055, 0.02, 0.3, aim(at(-0.12 + side(i) * 0.06, -0.15, 1.1), at(side(i) * 0.35, -0.3, 0.6)), .Iron, arm, 6) }
+    // Hose, coiled on the left
+    for k in 0..4 { m.hoop(0.4, 0.31, 0.085, put(-1.44 - k.to_f32() * 0.09, 0.32, 0.4, 0.0, 0.0, 1.571), .Rubber, BODY, 14) }
+    m.cable(at(-1.6, 0.0, 0.4), at(-0.75, -0.6, 0.55), 0.35, 0.045, .Rubber)
+    // Ballast
+    for i in 0..2 { m.drum(0.24, 1.7, ahead(side(i) * 0.85, -1.4, -0.9), .Pale, BODY, 10) }
+    m.bars(at(0.0, 0.05, 1.02), at(0.0, 0.12, 1.0), 0.29)
+    for i in 0..2 {
+        let s = side(i)
+        // A sight glass standing against each back upright
+        m.cone(0.15, 0.15, 1.05, put(s * 1.35, -0.42, -0.72), .Core, BODY, 10)
+        for k in 0..3 { m.hoop(0.19, 0.14, 0.09, put(s * 1.35, k.to_f32() * 0.5 - 0.47, -0.72), .Iron, BODY, 10) }
+        m.cable(at(s * 1.3, 0.62, -0.7), at(s * 0.6, 0.6, -0.3), -0.18, 0.045, .Rubber)
+        m.cable(at(s * 1.3, -0.45, -0.72), at(s * 0.85, -1.2, -0.5), 0.12, 0.045, .Rubber)
+    }
+    // Rain is caught in the funnel, pumped round the roof, down the uprights and out of four jets
+    m.cone(0.16, 0.16, 0.5, put(0.0, 0.8, -0.1), .Iron, BODY, 10)
+    m.solids += 1
+    m.skin([Ring { y: 0.0, x: 0.16, z: 0.16 }, Ring { y: 0.42, x: 0.78, z: 0.78 }, Ring { y: 0.42, x: 0.7, z: 0.7 }, Ring { y: 0.08, x: 0.12, z: 0.12 }], 14, put(0.0, 1.24, -0.1), .Second, BODY, true)
+    m.cone(0.52, 0.52, 0.02, put(0.0, 1.5, -0.1), .Core, BODY, 14)
+    for i in 0..2 {
+        for k in 0..2 {
+            let s = side(i)
+            let z = side(k) * 1.1
+            m.strut(at(0.0, 1.06, -0.1), at(s * 1.35, 1.06, z), 0.08, .Pale)
+            m.ball(0.15, 0.15, 0.15, put(s * 1.35, 1.06, z), .Iron, BODY, 8)
+            m.drum(0.2, 0.34, put(s * 1.35, -1.78, z), .Hull, BODY, 10)
+            m.nozzle(at(s * 1.35, -1.68, z), at(s * 0.1, -1.0, side(k) * 0.08), 0.27, 0.4, 0.88, .Iron)
+        }
+    }
+    // Valve wheel at the back
+    m.strut(at(0.0, -0.2, -0.8), at(0.0, -0.2, -1.2), 0.05, .Steel)
+    m.hoop(0.3, 0.23, 0.05, ahead(0.0, -0.2, -1.2), .Mark, BODY, 14)
+    for k in 0..3 { m.block(0.26, 0.03, 0.02, put(0.0, -0.2, -1.18, 0.0, 0.0, k.to_f32() * 1.047), .Mark) }
+}
+
+/// Earth: an armoured loading deck, held up by four wound stones that push against the ground.
+fn Model.bedrock(mut m: Model) {
+    m.sheet(1.95, -1.75, 0.8, .Shadow, 0)
+    // Deck, narrow at the nose
+    m.block(0.72, 0.16, 1.75, put(0.0, 0.0, 0.0), .Hull)
+    m.block(1.75, 0.13, 0.32, put(0.0, 0.0, 0.0), .Hull)
+    m.wedge(0.72, 0.14, 0.62, 0.5, 0.06, 0.0, ahead(0.0, 0.0, 1.74), .Second)
+    m.block(0.5, 0.05, 1.0, put(0.0, 0.2, -0.6), .Steel)
+    for i in 0..2 {
+        let s = side(i)
+        for k in 0..2 {
+            let z: f32 = if k == 0 { 1.05 } else { -1.05 }
+            m.lodestone(s * 1.42, 0.0, z)
+            m.strut(at(s * 0.7, -0.05, z), at(s * 0.82, -0.05, z), 0.13, .Iron)
+        }
+        m.strut(at(s * 0.76, 0.0, -1.7), at(s * 0.76, 0.0, 1.7), 0.07, .Iron)
+        // Folding feet
+        m.strut(at(s * 0.55, -0.1, 0.8), at(s * 0.85, -0.95, 0.95), 0.07, .Steel)
+        m.strut(at(s * 0.55, -0.1, -1.0), at(s * 0.85, -0.95, -1.15), 0.07, .Steel)
+        m.block(0.2, 0.05, 0.26, put(s * 0.88, -1.0, 0.98), .Rubber)
+        m.block(0.2, 0.05, 0.26, put(s * 0.88, -1.0, -1.18), .Rubber)
+    }
+    // Low cab, off to one side
+    m.wedge(0.4, 0.52, 0.5, 0.3, 0.3, -0.12, put(-0.24, 0.14, 0.92), .Mark)
+    m.block(0.28, 0.16, 0.02, put(-0.24, 0.42, 1.3, -0.62), .Glass)
+    m.lamp(at(0.38, 0.0, 2.32), FRONT, 0.1)
+    m.lamp(at(-0.38, 0.0, 2.32), FRONT, 0.1)
+    m.drum(0.09, 0.26, put(0.45, 0.14, 1.2), .Lamp, BODY, 8)
+    // Cargo, strapped down
+    m.cable(at(-0.6, 0.2, -1.1), at(0.68, 0.2, -1.1), -0.78, 0.03, .Rope)
+    // Slung toolbox
+    m.block(0.36, 0.2, 0.62, put(0.0, -0.36, -0.1), .Iron)
+    m.strut(at(-0.3, -0.62, 0.45), at(0.3, -0.62, 0.45), 0.05, .Steel)
+    m.band(at(0.0, 0.0, 1.35), UP, FRONT, 0.8, 0.12)
+    // The core sits in a squat mount in the middle of the deck
+    m.solid([Ring { y: 0.0, x: 0.6, z: 0.6 }, Ring { y: 0.2, x: 0.6, z: 0.6 }, Ring { y: 0.42, x: 0.46, z: 0.46 }], 8, put(0.05, 0.16, -0.22), .Second)
+    m.heart(at(0.05, 0.54, -0.22), UP, 0.3, .Core)
+    m.bars(at(0.05, 0.54, -0.22), UP, 0.3)
+    // Rock, roped down
+    m.ball(0.36, 0.3, 0.32, put(-0.26, 0.48, -1.08, 0.2, 0.4), .Pale, BODY, 6)
+    m.ball(0.3, 0.38, 0.28, put(0.32, 0.52, -1.18, 0.0, 1.0, 0.25), .Pale, BODY, 5)
+    m.ball(0.2, 0.17, 0.2, put(0.1, 0.36, -1.52, 0.3, 0.2), .Steel, BODY, 5)
+    // Blade
+    for i in 0..2 { m.strut(at(side(i) * 0.6, -0.12, 1.5), at(side(i) * 0.6, -0.42, 2.42), 0.07, .Iron) }
+    m.block(1.08, 0.3, 0.05, put(0.0, -0.42, 2.5, -0.25), .Second)
+    m.block(1.1, 0.06, 0.07, put(0.0, -0.72, 2.58, -0.25), .Steel)
+    // Stones caught in the pull
+    let pull = m.joint(at(0.0, 0.25, 0.0), .Spin, 0.3, 0.0)
+    for k in 0..6 {
+        let t = k.to_f32() * 1.047 + (k % 2).to_f32() * 0.3
+        let r = 0.1 + (k * 5 % 4).to_f32() * 0.04
+        m.ball(r, r * 0.8, r * 1.1, put(2.5 * t.sin(), 0.12 + (k * 3 % 4).to_f32() * 0.17, 2.5 * t.cos(), 0.4, t), .Pale, pull, 5)
+    }
+    // Slabs of armour over the arms
+    for i in 0..2 { m.wedge(0.42, 0.42, 0.16, 0.34, 0.32, 0.0, put(side(i) * 1.3, 0.12, 0.0), .Second) }
+}
+
+/// A stone wound with brass that pushes against the ground.
+fn Model.lodestone(mut m: Model, x: f32, y: f32, z: f32) {
+    m.solid([Ring { y: -0.3, x: 0.44, z: 0.44 }, Ring { y: -0.18, x: 0.58, z: 0.58 }, Ring { y: 0.2, x: 0.6, z: 0.6 }, Ring { y: 0.34, x: 0.42, z: 0.42 }], 7, put(x, y, z), .Pale)
+    for k in 0..3 { m.hoop(0.68, 0.5, 0.08, put(x, y - 0.13 + k.to_f32() * 0.12, z), .Brass, BODY, 14) }
+    m.drum(0.3, 0.12, put(x, y + 0.3, z), .Iron, BODY, 7)
+    m.drum(0.16, 0.12, put(x, y + 0.4, z), .Mark, BODY, 6)
+    m.cone(0.4, 0.4, 0.03, put(x, y - 0.33, z), .Core, BODY, 14)
+    m.jets.push(Jet { at: at(x, y - 0.36, z), out: at(0.0, -1.3, 0.0), r: 0.6 })
+}

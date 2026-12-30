@@ -203,7 +203,7 @@ priv fn Game.battle_html(mut s: Game, g: garbagetron.Fight) -> str {
         } else {
             for k in 0..x.acts { pips.push(if k < x.plays { "<i class='on'></i>" } else { "<i></i>" }) }
         }
-        wing.push("<button class='unit ${if on { "on" } else { "" }}' data-a='unit:$i' aria-pressed='$on' aria-label='${drone_name(x.di)}, ${plural(x.plays, "action")} left'>${drone_art(x.aff)}<b class='n'>${drone_name(x.di)}</b><span class='pips'>$pips</span></button>")
+        wing.push("<button class='unit ${if on { "on" } else { "" }}' data-a='unit:$i' aria-pressed='$on' aria-label='${drone_name(x.di)}, ${plural(x.plays, "action")} left'>${drone_art(x.aff, "wing$i")}<b class='n'>${drone_name(x.di)}</b><span class='pips'>$pips</span></button>")
     }
     let count = "<p class='count'>Round ${s.r.round}, turn ${g.turn}. ${plural(u.draw.len(), "card")} left to draw</p>"
     "<div class='battle'><div class='scene' data-drop='field'>$GROUND$foe<div class='ourrow'>$ship<div class='wing n${g.units.len()}'>$wing</div></div></div><div class='tray'><p class='say' role='status'>${s.battle_say(g, u)}</p><div class='fan' data-unit='${s.unit}' data-turn='${g.turn}'>$cards</div><div class='foot'>${s.battle_foot(g, u)}</div>$count</div></div>"

@@ -1,0 +1,168 @@
+namespace garbagetron.drones
+
+/// The affinities' colours: none, fire, air, water, earth.
+const MARKS: [u32; 5] = [0x8a8390, 0xd9562f, 0xe3b22c, 0x3f86c4, 0x5f9c4e]
+/// Painted dots in one unit of length.
+const FINE: f32 = 40.0
+/// The most light any face gets. Colours are stored this much brighter.
+const FULL: f32 = 1.16
+
+/// Where a face's painted dots are kept. They run from corner a towards b, then towards c.
+@derive(Copy)
+pub struct Patch { pub start: u64, pub wide: u64, pub tall: u64 }
+
+/// A model's paint, worked out once so that turning it is cheap. It takes a while, so it is done a few
+/// faces at a time. Until a face's turn comes it has one plain colour.
+pub struct Skin {
+    pub patches: Vec<Patch> = []
+    pub dots: Vec<u32> = []
+    finish: Finish
+    mark: u32
+    /// How many faces are finished.
+    done: u64 = 0
+}
+
+fn count(long: f32) -> u64 { std.f32.clamp(std.f32.ceil(long * FINE), 1.0, 400.0).to_u64() }
+
+pub fn Skin.new(m: Model, kind: u32) -> Skin {
+    let s = Skin { finish: finish(kind), mark: MARKS[(kind % KINDS).to_u64()] }
+    for face in m.faces {
+        let plain = match face.paint { .Lamp | .Core | .Shadow | .Blur => true, _ => false }
+        let wide: u64 = if plain { 1 } else { count(face.b.sub(face.a).length()) }
+        let tall: u64 = if plain { 1 } else { count(face.c.sub(face.a).length()) }
+        s.patches.push(Patch { start: s.dots.len(), wide, tall })
+        let c = solid_rgb(rgb(s.finish.base(face.paint, s.mark)))
+        for _ in 0..wide * tall { s.dots.push(c) }
+    }
+    s
+}
+
+/// Paints until at least `dots` more are done. False once there is nothing left.
+pub fn Skin.paint(mut s: Skin, m: Model, dots: u64) -> bool {
+    let left = dots
+    while s.done < m.faces.len() {
+        let p = s.patches[s.done]
+        let size = p.wide * p.tall
+        if size > 1 { s.face(m, m.faces[s.done], p) }
+        s.done += 1
+        if size >= left { return s.done < m.faces.len() }
+        left -= size
+    }
+    false
+}
+
+fn Skin.face(mut s: Skin, m: Model, face: Face, patch: Patch) {
+    let ab = face.b.sub(face.a)
+    let ac = face.c.sub(face.a)
+    let area = ab.cross(ac).length()
+    let to_ab = area / std.f32.max(ab.length(), 0.0001)
+    let to_ac = area / std.f32.max(ac.length(), 0.0001)
+    let to_bc = area / std.f32.max(face.c.sub(face.b).length(), 0.0001)
+    let slack = 1.0 + 1.6 / std.num.min(patch.wide, patch.tall).to_f32()
+    for j in 0..patch.tall {
+        let v = (j.to_f32() + 0.5) / patch.tall.to_f32()
+        for i in 0..patch.wide {
+            let u = (i.to_f32() + 0.5) / patch.wide.to_f32()
+            // The other half of the patch is off the triangle
+            if u + v > slack && i > 0 && j > 0 { break }
+            let edge: f32 = 1.0
+            if face.edges & 1 != 0 { edge = std.f32.min(edge, v * to_ab) }
+            if face.edges & 4 != 0 { edge = std.f32.min(edge, u * to_ac) }
+            if face.edges & 2 != 0 { edge = std.f32.min(edge, std.f32.max(0.0, 1.0 - u - v) * to_bc) }
+            let p = face.a.add(ab.scale(u)).add(ac.scale(v))
+            s.dots[patch.start + j * patch.wide + i] = s.finish.dot(m, face, p, edge, area, s.mark)
+        }
+    }
+}
+
+fn Finish.base(f: Finish, p: Paint, mark: u32) -> u32 {
+    match p {
+        .Hull => f.hull
+        .Second => f.second
+        .Steel => f.steel
+        .Iron => f.iron
+        .Pale => f.pale
+        .Mark | .Core => mark
+        .Rubber => 0x2a2927
+        .Brass => 0xb08a45
+        .Cloth => 0x8c4a3c
+        .Rope => 0x9a8460
+        .Paper => 0xd8cba8
+        .Glass => 0x18201f
+        .Lamp => 0xffe2a8
+        .Shadow => 0x14110f
+        .Blur => 0xc8c4bc
+    }
+}
+
+/// The colour of one dot: `p` on the model, and how far it is from a real edge.
+fn Finish.dot(f: Finish, m: Model, face: Face, p: Point, edge: f32, area: f32, mark: u32) -> u32 {
+    let n = face.normal
+    let c = rgb(f.base(face.paint, mark))
+    let shell = face.paint == .Hull || face.paint == .Second
+    let painted = shell || face.paint == .Mark || face.paint == .Pale || face.paint == .Iron
+    // Every solid sits in a different place in the noise, so no two wear alike
+    let q = p.add(Point.new(face.solid.to_f32() * 0.37, face.solid.to_f32() * 0.13, 20.0))
+    let seam: f32 = 1.0
+    if shell {
+        if area > 0.12 && face.part == BODY {
+            // Panels, by whichever way the face looks
+            let a = n.abs()
+            let (s, t) = if a.y > a.x && a.y > a.z { (p.x, p.z) } else { if a.x > a.z { (p.z, p.y) } else { (p.x, p.y) } }
+            let size = 0.9 / f.panels
+            let x = std.f32.rem_euclid(s + 30.13, size)
+            let y = std.f32.rem_euclid(t + 30.31, size)
+            let cell = hash(std.f32.floor((s + 30.13) / size).to_i32(), std.f32.floor((t + 30.31) / size).to_i32(), face.solid.to_i32())
+            if cell > 0.68 { c = towards(c, if face.paint == .Hull { f.second } else { f.hull }, f.patched) }
+            c = c.scale(1.0 + (cell - 0.5) * 0.16)
+            seam = std.f32.min(std.f32.min(x, size - x), std.f32.min(y, size - y))
+            // Rivets either side of a seam
+            let along = if std.f32.min(x, size - x) < std.f32.min(y, size - y) { y } else { x }
+            let step = std.f32.rem_euclid(along, 0.13) - 0.065
+            let off = seam - 0.05
+            if step * step + off * off < 0.00022 { c = c.scale(0.58) }
+        }
+        if face.part == BODY {
+            for b in m.bands { if b.covers(p, n) { c = rgb(mark) } }
+        }
+    }
+    if face.paint == .Glass { return solid_rgb(c.scale(0.9 + 1.6 * std.f32.smoothstep(0.52, 0.6, rough(Point.new((p.x + p.y) * 2.2, 3.0, 5.0), 1.0)))) }
+    // Faded and stained all over
+    c = c.scale(0.82 + rough(q, 1.7) * 0.36)
+    // Chipped to what's underneath, edges first, with a dark rim
+    if painted {
+        let near = std.f32.max(0.0, 0.075 - edge) * 2.9 + std.f32.max(0.0, 0.05 - seam) * 1.2
+        let worn = rough(q, 5.2) + near
+        let limit = 0.84 - f.chips * 0.24
+        if worn > limit {
+            c = towards(rgb(f.under), f.rust, (worn - limit) * 8.0 * f.streaks)
+            // Rubbed right down to bright metal on the very edge
+            if edge < 0.014 && f.streaks < 0.9 { c = towards(c, 0xb9b4aa, 0.45) }
+            if worn < limit + 0.018 { c = c.scale(0.62) }
+        }
+    }
+    if n.y < 0.75 && face.paint != .Cloth && face.paint != .Paper {
+        let run = noise(q.x * 7.0 + 3.0, q.y * 0.8, q.z * 7.0) * noise(q.x * 17.0, q.y * 1.3 + 5.0, q.z * 17.0)
+        c = towards(c, f.rust, std.f32.smoothstep(0.32, 0.7, run) * f.streaks * 0.95)
+    }
+    // Soot sinks to the bottom, and dust settles on what faces up
+    let blot = rough(q.add(Point.splat(9.0)), 1.4)
+    c = towards(c, 0x1d1a18, std.f32.clamp(blot * 1.3 - 0.45 - p.y * 0.16, 0.0, 0.7) * f.soot)
+    c = towards(c, f.dust, std.f32.clamp(std.f32.max(n.y, 0.0) * 0.8 + 0.1 - p.y * 0.12, 0.0, 1.0) * f.dusty * (0.35 + blot))
+    if seam < 0.011 { c = c.scale(0.45) }
+    solid_rgb(c.scale(FULL))
+}
+
+/// Whether a point on a face looking along `n` is on the band.
+fn Band.covers(b: Band, p: Point, n: Point) -> bool {
+    let r = p.sub(b.at)
+    if b.out.length_sq() == 0.0 { return r.y.abs() <= b.tall && r.x * r.x + r.z * r.z <= b.wide * b.wide }
+    let out = b.out.normalize_or_zero()
+    if n.dot(out) < 0.35 || r.dot(out).abs() > 0.8 { return false }
+    let right = b.up.cross(out).normalize_or_zero()
+    r.dot(right).abs() <= b.wide && r.dot(out.cross(right)).abs() <= b.tall
+}
+
+fn solid_rgb(c: Point) -> u32 { 0xff000000 | (channel_of(c.z) << 16) | (channel_of(c.y) << 8) | channel_of(c.x) }
+
+fn channel_of(x: f32) -> u32 { std.f32.clamp(x, 0.0, 255.0).to_u32() }

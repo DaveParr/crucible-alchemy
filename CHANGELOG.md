@@ -6,6 +6,19 @@ history was reconstructed on 2026-12-29 from that chat and the files that surviv
 **Code kept** means the linked commit holds the files for that version. **Notes only** means the code for that version was
 overwritten by later ones and could not be recovered. Its changes are in the next version whose code was kept.
 
+## 0.15.0 - 2026-12-30
+
+- Drones are drawn in 3D, with worn paint, in the hangar, on the workbench and in fights. A drone with no affinity is a plain grey
+  shell with one propeller and an empty core. Setting an affinity turns it into a different machine:
+  - Fire: a pressure barrel on three rockets.
+  - Air: a watchtower under a patched gas bag.
+  - Water: a caged diving hull standing on four water jets.
+  - Earth: an armoured deck held up by wound stones.
+- A shader gives each affinity an aura and draws its thrust. Without WebGL 2 the drones appear without them.
+- The next drone starts as a plan on the workbench and is filled in piece by piece as you add packs.
+- The three core slots are now a plate under the drone. Tap the drone, or hold a pack over it, to open its core as before.
+- How this is built: [decision 2](docs/adr/0002-draw-drones-in-3d.md).
+
 ## 0.14.0 - 2026-12-30
 
 - Each drone can play one card per turn for every pack loaded in it, instead of 2. It draws 4 again, however many packs it has.

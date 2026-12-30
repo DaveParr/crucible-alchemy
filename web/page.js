@@ -66,6 +66,7 @@
       scroll = find('.rack')?.scrollLeft || 0,
       was = cardsAt();
     app.innerHTML = r.html;
+    Drones.show(app);
     settleCards(was);
     // Keep the keyboard's place. Closing a pack goes back to that pack
     if (r.open !== null) lastOpen = r.open;

@@ -6,7 +6,7 @@ Original design notes: `docs/design-notes.md`. Treat them as the source of inten
 ## Commands
 
 - `npm test`: the tests of the rules and screens, in Blood
-- `npm run build` (`blood/build.sh`): checks, lints, tests, then builds `web/game.js` and `dist/garbagetron.html`.
+- `npm run build` (`blood/build.sh`): checks, lints, tests, then builds `web/game.js`, `web/models.js` and `dist/garbagetron.html`.
   `blood/build.sh quick` skips the checks
 - `npm run test:page`: plays the built page by touch at phone size (Node, Playwright and Chromium)
 - `npm run sim -- 3000`: how far whole runs get with different spending plans. Add settings such as `drone=6 hand=4`, `nofuse`,
@@ -18,7 +18,7 @@ All but the Android ones need Blood 0.0.26, Clang 16+ and `wasm-ld`. To install 
 https://github.com/anomalyco/blood, run `sh tools/install/install.sh --version 0.0.26` in it, and put `~/.blood/bin` on the `PATH`.
 
 To play, open `web/index.html` in a browser. The built game is in Git, so that needs no build. After changing anything in
-`blood/`, build and commit `web/game.js` too: the page and the Android app only see what was built.
+`blood/`, build and commit `web/game.js` and `web/models.js` too: the page and the Android app only see what was built.
 
 ## Commits
 
@@ -35,11 +35,18 @@ The game is written in [Blood](https://github.com/anomalyco/blood), a pre-alpha 
     circle, bench or core. `h.alt`, `stg`, `plug` and `cor` are packs placed in a spot. Nothing burns until its button is pressed.
   - `hangar.blood` and `battle.blood`: write each screen as HTML, in full after each move. `art.blood` has the drawings.
 - `blood/web/`: the module's entry points. The page sends an event in JSON and gets back the next screen and the save.
+- `blood/drones/`: the drones in 3D, as a second WebAssembly module that knows nothing about the game.
+  - `shapes.blood` has the five models, built from the pieces in `model.blood`. Solids are built in order, which is also the order
+    the workbench fills them in. `finish.blood` has each one's palette and wear.
+  - `skin.blood` paints every face once, a few at a time. `view.blood` is a software renderer: it only needs the painted dots.
+  - `aura.glsl` is the shader for the aura and thrust. It gets the picture, its depth, a blurred outline and where the jets are.
 - `blood/sim/`: the balance simulator, a native program.
-- `web/page.js`: the only JavaScript. A browser can't start WebAssembly, touch the page or keep a save without some. It knows no
+- `web/page.js`: connects the page to the game. A browser can't start WebAssembly, touch the page or keep a save without some. It knows no
   rules and draws no screens: it passes on taps and keys, moves what is being dragged, animates cards and stores the save.
   The page is never redrawn during a drag, because removing the touched element ends the touch.
-- `web/game.js`: built from `blood/`. Don't edit it.
+- `web/drones.js`: draws a drone on every `<canvas data-drone>` a screen contains, 30 times a second. It keeps the canvases between
+  screens, and lowers their resolution if the device can't keep up.
+- `web/game.js`, `web/models.js`: built from `blood/`. Don't edit them.
 - `web/style.css`, `web/fonts/`: look and bundled fonts.
 - `android/`: a WebView wrapper that ships `web/` as its assets.
 
@@ -155,6 +162,11 @@ bonus, the opponents and how they scale, all names and art.
 - It should feel like a game, not a set of menus. Drag packs instead of using pop-ups.
 - One hangar: the drone in front, the alchemy circle and a workbench behind it, each brought into focus by tapping it or by
   holding a pack over it. The workbench takes packs as power and builds the new drone piece by piece. Not a forge.
+- Drones look worn and used, like machines that have done work. They aren't creatures and have no faces. The base is plain, with
+  the only propeller. Fire flies on rockets, air under a gas bag, water on jets and earth on magnetic stones. The shapes, paint,
+  propulsion and auras were approved. Which structure goes with which element was Claude's choice.
+- Tried but not in the game: two more structures (a flying crane and one made of odd parts), and three sets of ornament (yard
+  stencils, keepsakes and alchemist's fittings) that fit any drone.
 - Marks, fusions and discoveries stay hidden until the first boss is beaten.
 - Mock-ups are in the Claude design "Garbagetron layout options". Its battle screen, where you drag cards to play them or
   onto each other to fuse, was built in v0.10.
@@ -181,6 +193,8 @@ bonus, the opponents and how they scale, all names and art.
   see `docs/adr/0001-keep-screens-as-html.md`.
 - The build turns WebAssembly's SIMD instructions off, because older Android web views can't run them.
 - If the module crashes, the page goes back to the last save.
+- The drones' module has its own `Point` and `Place` instead of Blood's `math` package, which isn't part of the install.
+- The ships and opponents are still flat drawings beside the 3D drones.
 - The JavaScript rules and screens are in Git up to `cc0f424`. The Blood version was compared with them screen by screen before they went.
 - Raise `RULES` in `blood/rules/data.blood` whenever a rule changes. Runs begun under an older number then offer a fresh start.
 - Saves are in localStorage under `packlab6`. New fields in `Game` need a default, so that older saves still open. `resume` in

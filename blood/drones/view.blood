@@ -1,0 +1,351 @@
+namespace garbagetron.drones
+
+/// A drone ready to be drawn.
+pub struct Drone {
+    pub model: Model
+    pub skin: Skin
+    frame: Frame
+}
+
+pub fn Drone.new(kind: u32) -> Drone {
+    let model = build(kind)
+    Drone { frame: frame(model, kind != 0), skin: Skin.new(model, kind), model }
+}
+
+/// How the drone is held for one picture. Turns are in radians.
+@derive(Copy)
+pub struct Pose {
+    pub yaw: f32 = 0.0
+    pub tilt: f32 = 0.0
+    /// Seconds flown, which moves everything that moves by itself.
+    pub clock: f32 = 0.0
+    /// How much of it has been built, from 0 to 1. The rest is drawn as a plan.
+    pub built: f32 = 1.0
+    /// Whether it has ground to cast a shadow on.
+    pub ground: bool = false
+}
+
+/// How much room a drone needs: its middle, how far it reaches out and up from there at most, and how far down
+/// its shadow falls.
+@derive(Copy)
+struct Frame { middle: Point, out: f32, up: f32, floor: f32 }
+
+fn frame(m: Model, aura: bool) -> Frame {
+    let low = Point.splat(100.0)
+    let high = Point.splat(-100.0)
+    for f in m.faces {
+        if f.part > BODY || f.paint == .Shadow { continue }
+        low = Point.new(std.f32.min(low.x, f.a.x), std.f32.min(low.y, f.a.y), std.f32.min(low.z, f.a.z))
+        high = Point.new(std.f32.max(high.x, f.a.x), std.f32.max(high.y, f.a.y), std.f32.max(high.z, f.a.z))
+    }
+    let middle = low.add(high).scale(0.5)
+    let out: f32 = 0.0
+    let up: f32 = 0.0
+    let floor: f32 = 0.0
+    for f in m.faces {
+        if f.paint == .Shadow {
+            floor = middle.y - f.a.y
+            continue
+        }
+        let r = f.a.sub(middle)
+        // Moving parts are measured about their joint, whichever way they have turned
+        let from = if f.part > BODY { m.joints[f.part.to_u64() - 2].at.sub(middle) } else { r }
+        let more: f32 = if f.part > BODY { f.a.length() } else { 0.0 }
+        out = std.f32.max(out, (from.x * from.x + from.z * from.z).sqrt() + if f.part > BODY { (f.a.x * f.a.x + f.a.z * f.a.z).sqrt() } else { 0.0 })
+        up = std.f32.max(up, from.y.abs() + if f.part > BODY && m.joints[f.part.to_u64() - 2].motion != .Spin { more } else { 0.0 })
+    }
+    // Room for the aura
+    let air: f32 = if aura { 0.3 } else { 0.0 }
+    Frame { middle, out: out + 0.06 + air, up: up + 0.08 + air, floor: floor + 0.1 }
+}
+
+const INK: u32 = 0xff0d0e10
+/// A plan's lines and what is between them.
+const CHALK: u32 = 0xffdcc4d3
+const PLAN: u32 = 0xff33222a
+
+/// How much light a face gets, out of 256: one lamp high on the left, a cool fill from the right.
+fn light(n: Point) -> u32 {
+    let k = 0.4 + 0.62 * std.f32.max(0.0, n.dot(Point.new(-0.46, 0.72, 0.52))) + 0.14 * std.f32.max(0.0, n.dot(Point.new(0.8, 0.1, 0.4)))
+    std.f32.clamp(k / FULL * 256.0, 0.0, 256.0).to_u32()
+}
+
+@inline
+fn dim(c: u32, k: u32) -> u32 { 0xff000000 | ((((c & 0xff00ff) * k) >> 8) & 0xff00ff) | ((((c & 0x00ff00) >> 8) * k) & 0x00ff00) }
+
+/// A corner on the screen. z is its depth, from 0 near to 1 far.
+@derive(Copy)
+struct Dot { x: f32, y: f32, z: f32 }
+
+/// A triangle ready to fill.
+struct Fill { a: Dot, b: Dot, c: Dot, light: u32, solid: u16, blend: u32, patch: Patch, plan: bool }
+
+/// Fills a triangle where nothing nearer has been drawn. `blend` over 0 lets that much of 256 through
+/// and leaves the depth alone.
+fn Skin.fill(s: Skin, f: Fill, w: u64, h: u64, mut out: [u32], mut depth: [f32], mut solid: [u16]) {
+    let area = (f.b.x - f.a.x) * (f.c.y - f.a.y) - (f.c.x - f.a.x) * (f.b.y - f.a.y)
+    if area.abs() < 0.0001 { return }
+    // How far along a to b, and a to c, one pixel across or down goes
+    let ux = (f.c.y - f.a.y) / area
+    let uy = (f.a.x - f.c.x) / area
+    let vx = (f.a.y - f.b.y) / area
+    let vy = (f.b.x - f.a.x) / area
+    let zx = (f.b.z - f.a.z) * ux + (f.c.z - f.a.z) * vx
+    let zy = (f.b.z - f.a.z) * uy + (f.c.z - f.a.z) * vy
+    let top = pixel(std.f32.min(f.a.y, std.f32.min(f.b.y, f.c.y)), h)
+    let end = pixel(std.f32.max(f.a.y, std.f32.max(f.b.y, f.c.y)), h)
+    let wide = f.patch.wide.to_f32()
+    let tall = f.patch.tall.to_f32()
+    let flat = f.plan || f.patch.wide * f.patch.tall == 1
+    let one = if f.plan { PLAN } else { dim(s.dots[f.patch.start], f.light) }
+    for y in top..end {
+        let cy = y.to_f32() + 0.5
+        let lo: f32 = 1000000.0
+        let hi: f32 = -1000000.0
+        edge(f.a, f.b, cy, mut lo, mut hi)
+        edge(f.b, f.c, cy, mut lo, mut hi)
+        edge(f.c, f.a, cy, mut lo, mut hi)
+        let from = pixel(lo, w)
+        let to = pixel(hi, w)
+        if from >= to { continue }
+        let dx = from.to_f32() + 0.5 - f.a.x
+        let dy = cy - f.a.y
+        let z = f.a.z + dx * zx + dy * zy
+        let u = (dx * ux + dy * uy) * wide
+        let t = (dx * vx + dy * vy) * tall
+        let row = y * w
+        for i in row + from..row + to {
+            if z < depth[i] {
+                if f.blend > 0 { out[i] = over(out[i], one, f.blend) } else {
+                    depth[i] = z
+                    solid[i] = f.solid
+                    out[i] = if flat { one } else {
+                        let a = std.num.min(std.f32.max(u, 0.0).to_u64(), f.patch.wide - 1)
+                        let b = std.num.min(std.f32.max(t, 0.0).to_u64(), f.patch.tall - 1)
+                        dim(s.dots[f.patch.start + b * f.patch.wide + a], f.light)
+                    }
+                }
+            }
+            z += zx
+            u += ux * wide
+            t += vx * tall
+        }
+    }
+}
+
+/// The first pixel whose middle is at or past `x`, kept on the picture.
+@inline
+fn pixel(x: f32, size: u64) -> u64 { std.f32.clamp(std.f32.ceil(x - 0.5), 0.0, size.to_f32()).to_u64() }
+
+@inline
+fn edge(a: Dot, b: Dot, y: f32, mut lo: f32, mut hi: f32) {
+    if (a.y <= y) == (b.y <= y) { return }
+    let x = a.x + (y - a.y) * (b.x - a.x) / (b.y - a.y)
+    if x < lo { lo = x }
+    if x > hi { hi = x }
+}
+
+/// One packed colour over another. Over empty sky it keeps its own see-through amount.
+@inline
+fn over(under: u32, ink: u32, by: u32) -> u32 {
+    if under == 0 { return (ink & 0xffffff) | (by << 24) }
+    let rest = 256 - by
+    let rb = ((under & 0xff00ff) * rest + (ink & 0xff00ff) * by) >> 8
+    let g = ((under & 0x00ff00) >> 8) * rest + ((ink & 0x00ff00) >> 8) * by
+    (under & 0xff000000) | (rb & 0xff00ff) | (g & 0x00ff00)
+}
+
+/// Half the camera's view is this times as high as it is far away.
+const LENS: f32 = 0.2553
+
+/// Where the camera sees a point. Depth goes from 0 at 6 units before the drone's middle to 1 at 6 behind.
+fn see(away: f32, p: Point, wide: f32, high: f32) -> Dot {
+    let far = away - p.z
+    let k = high * 0.5 / (LENS * far)
+    Dot { x: wide * 0.5 + p.x * k, y: high * 0.5 - p.y * k, z: (away + 6.0) / 12.0 * (1.0 - (away - 6.0) / far) }
+}
+
+/// Where a joint has got to about the point it is fixed to.
+fn Joint.now(j: Joint, clock: f32) -> Place {
+    let t = clock * j.pace + j.at.x * 2.0 + j.at.z
+    let round = std.f32.rem_euclid(t, std.f32.PI * 2.0)
+    let turn = match j.motion {
+        .Spin => Place.from_rotation_y(round)
+        .Swing => Place.from_rotation_z(t.sin() * j.far).mul(Place.from_rotation_x((t * 0.7).sin() * j.far * 0.7))
+    }
+    Place.from_translation(j.at).mul(turn)
+}
+
+/// Where the camera is: how far back from the drone's middle, and how the drone stands in front of it.
+struct Camera { away: f32, scene: Place, body: Place }
+
+fn Drone.camera(v: Drone, pose: Pose, wide: f32, high: f32) -> Camera {
+    // Near enough to fill the picture, and far enough for every way it can be turned
+    let r = v.frame.out
+    let tilt = pose.tilt.abs()
+    let up = if pose.ground { std.f32.max(v.frame.up, v.frame.floor) } else { v.frame.up }
+    let across = LENS * wide / high
+    let away = std.f32.max(r * (1.0 + 1.0 / (across * across)).sqrt(), (up * tilt.cos() + r * tilt.sin()) / LENS + r * tilt.cos() * 0.8)
+    let scene = Place.from_rotation_x(pose.tilt).mul(Place.from_rotation_y(pose.yaw)).mul(Place.from_translation(v.frame.middle.neg()))
+    Camera {
+        away
+        scene
+        // It hovers and sways, heavily
+        body: scene.mul(Place.from_translation(Point.new(0.0, (pose.clock * 1.6).sin() * 0.05, 0.0)).mul(Place.from_rotation_z((pose.clock * 1.1).sin() * 0.018)))
+    }
+}
+
+/// Squares of the picture that share one value in the glow.
+const CELL: u64 = 8
+
+/// What the page's shader needs to draw the aura, from the picture drawn last. `glow` gets one number for
+/// each cell: how much drone is close by in its red, further off in its green, and lit core in its blue.
+/// `jets` gets how many jets there are, the tilt, the middle of the drone, the length of one unit and the
+/// clock, and how much depth changes over one picture height, then seven numbers a jet: where it starts and
+/// ends, how wide it is, and its depth at each end. Lengths are in picture heights, from the top left.
+pub fn Drone.aura(v: Drone, pose: Pose, w: u64, h: u64, solid: [u16], mut glow: [u32], mut jets: [f32]) {
+    let gw = w / CELL
+    let gh = h / CELL
+    if gw * gh == 0 || glow.len() < gw * gh || solid.len() < w * h || jets.len() < 7 + v.model.jets.len() * 7 { return }
+    let lit: Vec<bool> = Vec.filled(v.model.solids + 1, false)
+    for f in v.model.faces { if f.paint == .Core { lit[f.solid.to_u64()] = true } }
+    let near: Vec<f32> = Vec.filled(gw * gh, 0.0)
+    let core: Vec<f32> = Vec.filled(gw * gh, 0.0)
+    for y in 0..gh {
+        for x in 0..gw {
+            for k in 0..16 {
+                let s = solid[(y * CELL + k / 4 * 2) * w + x * CELL + k % 4 * 2]
+                if s == 0 { continue }
+                near[y * gw + x] += 0.0625
+                if lit[s.to_u64()] { core[y * gw + x] += 0.0625 }
+            }
+        }
+    }
+    let reach = std.num.max(1, gh / 40)
+    blur(mut near, gw, gh, reach)
+    blur(mut near, gw, gh, reach)
+    let far = near.clone()
+    blur(mut far, gw, gh, reach * 3)
+    blur(mut far, gw, gh, reach * 3)
+    blur(mut core, gw, gh, reach)
+    blur(mut core, gw, gh, reach)
+    for i in 0..gw * gh { glow[i] = 0xff000000 | (part(core[i]) << 16) | (part(far[i]) << 8) | part(near[i]) }
+    let wide = w.to_f32()
+    let high = h.to_f32()
+    let Camera { away, body, .. } = v.camera(pose, wide, high)
+    let unit = 0.5 / LENS / away
+    jets[0] = v.model.jets.len().to_f32()
+    jets[1] = pose.tilt
+    jets[2] = wide / high * 0.5
+    jets[3] = 0.5
+    jets[4] = unit
+    jets[5] = pose.clock
+    // From the lens: its depth runs from 6 units before the middle to 6 units behind
+    jets[6] = (away - 6.0) * (away + 6.0) / (12.0 * away * away * unit)
+    for i in 0..v.model.jets.len() {
+        let j = v.model.jets[i]
+        let a = body.point(j.at)
+        let b = body.point(j.at.add(j.out))
+        let from = see(away, a, wide, high)
+        let to = see(away, b, wide, high)
+        let k = 7 + i * 7
+        jets[k] = from.x / high
+        jets[k + 1] = from.y / high
+        jets[k + 2] = to.x / high
+        jets[k + 3] = to.y / high
+        jets[k + 4] = j.r * unit * away / (away - a.z)
+        jets[k + 5] = from.z
+        jets[k + 6] = to.z
+    }
+}
+
+fn part(x: f32) -> u32 { std.f32.clamp(x * 255.0, 0.0, 255.0).to_u32() }
+
+/// Spreads each value evenly over its neighbours up to `reach` away, across and then down.
+fn blur(mut a: Vec<f32>, w: u64, h: u64, reach: u64) {
+    let line: Vec<f32> = Vec.filled(std.num.max(w, h), 0.0)
+    for way in 0..2 {
+        let count = if way == 0 { h } else { w }
+        let long = if way == 0 { w } else { h }
+        let step: u64 = if way == 0 { 1 } else { w }
+        let next: u64 = if way == 0 { w } else { 1 }
+        for n in 0..count {
+            let sum: f32 = 0.0
+            for i in 0..long { line[i] = a[n * next + i * step] }
+            for i in 0..std.num.min(reach, long) { sum += line[i] }
+            for i in 0..long {
+                if i + reach < long { sum += line[i + reach] }
+                if i > reach { sum -= line[i - reach - 1] }
+                a[n * next + i * step] = sum / (reach * 2 + 1).to_f32()
+            }
+        }
+    }
+}
+
+/// Draws the drone into `out`, one number for each pixel. `depth` gets how far away it is there, 1 where there
+/// is nothing, and `solid` which part of it that is.
+pub fn Drone.draw(v: Drone, pose: Pose, w: u64, h: u64, mut out: [u32], mut depth: [f32], mut solid: [u16]) {
+    let size = w * h
+    if size == 0 || out.len() < size || depth.len() < size || solid.len() < size { return }
+    for i in 0..size {
+        out[i] = 0
+        depth[i] = 1.0
+        solid[i] = 0
+    }
+    // Solids past this one are still only a plan
+    let last = std.f32.round(v.model.solids.to_f32() * std.f32.clamp(pose.built, 0.0, 1.0)).to_u16()
+    let wide = w.to_f32()
+    let high = h.to_f32()
+    let Camera { away, scene, body } = v.camera(pose, wide, high)
+    let moves: Vec<Place> = [scene, body]
+    for j in v.model.joints { moves.push(body.mul(j.now(pose.clock))) }
+    for pass in 0..2 {
+        for i in 0..v.model.faces.len() {
+            let f = v.model.faces[i]
+            // See-through faces go on last, over the ink
+            let clear = f.paint == .Blur || f.paint == .Shadow
+            if clear != (pass == 1) { continue }
+            let plan = f.solid > last
+            if clear && (plan || (f.paint == .Shadow && !pose.ground)) { continue }
+            let move_by = moves[f.part.to_u64()]
+            let a = move_by.point(f.a)
+            let n = move_by.turn(f.normal)
+            // Faces pointing away can't be seen, except through a rotor
+            if f.paint != .Blur && n.dot(Point.new(-a.x, -a.y, away - a.z)) <= 0.0 { continue }
+            v.skin.fill(
+                Fill {
+                    a: see(away, a, wide, high)
+                    b: see(away, move_by.point(f.b), wide, high)
+                    c: see(away, move_by.point(f.c), wide, high)
+                    light: match f.paint { .Lamp | .Core | .Shadow | .Blur => 256, _ => light(n) }
+                    solid: f.solid
+                    blend: match f.paint { .Shadow => 120, .Blur => 34, _ => 0 }
+                    patch: v.skin.patches[i]
+                    plan
+                },
+                w, h, mut out, mut depth, mut solid,
+            )
+        }
+        if pass == 0 { outline(w, h, last, mut out, depth, solid) }
+    }
+}
+
+/// Inks the line where one solid passes in front of another, on the further one's side.
+fn outline(w: u64, h: u64, last: u16, mut out: [u32], depth: [f32], solid: [u16]) {
+    let t = std.num.max(1, std.num.min(w, h) / 620)
+    if w <= t * 2 || h <= t * 2 { return }
+    for y in t..h - t {
+        for i in y * w + t..y * w + w - t {
+            let s = solid[i]
+            let l = solid[i - t]
+            let r = solid[i + t]
+            let u = solid[i - t * w]
+            let d = solid[i + t * w]
+            if s == l && s == r && s == u && s == d { continue }
+            let z = depth[i]
+            if (s != l && depth[i - t] < z) || (s != r && depth[i + t] < z) || (s != u && depth[i - t * w] < z) || (s != d && depth[i + t * w] < z) {
+                out[i] = if std.num.max(s, std.num.max(std.num.max(l, r), std.num.max(u, d))) > last { CHALK } else { INK }
+            }
+        }
+    }
+}

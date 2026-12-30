@@ -269,10 +269,6 @@ section {
   padding: 8px;
   text-align: center;
 }
-.slot svg.d {
-  width: 100%;
-  max-height: 72px;
-}
 .foe {
   display: grid;
   grid-template-columns: 70px minmax(0, 1fr);
@@ -532,9 +528,6 @@ select {
   grid-template-columns: 84px minmax(0, 1fr);
   gap: 14px;
   align-items: center;
-}
-.bay svg.d {
-  width: 100%;
 }
 .bay.empty {
   display: block;
@@ -1025,7 +1018,7 @@ button.foe {
   transform: translate(-548.5px, -26px) scale(2.38);
 }
 [data-focus='core'] .world {
-  transform: translate(-253.5px, -530px) scale(2.3);
+  transform: translate(-175.5px, -294.5px) scale(1.9);
 }
 .circle {
   left: 17.4px;
@@ -1148,9 +1141,9 @@ button.foe {
 }
 .padzone {
   left: 76px;
-  top: 226px;
+  top: 240px;
   width: 238px;
-  height: 184px;
+  height: 176px;
   border-radius: 18px;
   border: 3px dashed transparent;
 }
@@ -1161,21 +1154,33 @@ button.foe {
 .carrying .padzone:has(~ .onpad.over) {
   border-color: var(--go);
 }
-.big {
-  left: 100px;
-  top: 210px;
+.d {
+  display: block;
   pointer-events: none;
 }
+.world > .d {
+  left: 88px;
+  top: 142px;
+  width: 214px;
+  height: 182px;
+}
+.bench > .d {
+  position: absolute;
+  left: 74px;
+  top: 58px;
+  width: 192px;
+  height: 170px;
+}
 .core {
-  left: 165px;
-  top: 251px;
-  width: 138px;
-  height: 138px;
+  left: 160px;
+  top: 296px;
+  width: 134px;
+  height: 50px;
   transform-origin: 0 0;
-  transform: scale(0.43478);
-  border-radius: 50%;
+  transform: scale(0.52632);
+  border-radius: 25px;
   background: var(--deep);
-  border: 9px solid #7d6590;
+  border: 5px solid #7d6590;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1199,10 +1204,10 @@ button.foe {
   border-color: var(--go);
 }
 .coreslot {
-  left: 178.5px;
-  top: 319px;
+  left: 175px;
+  top: 326px;
   transform-origin: 0 0;
-  transform: scale(0.43478);
+  transform: scale(0.52632);
   visibility: hidden;
 }
 .onpad {
@@ -1250,23 +1255,25 @@ button.foe {
   padding: 0;
 }
 .cover.left {
+  justify-content: flex-start;
   left: 12px;
   top: 10px;
   width: 170px;
   height: 218px;
 }
 .cover.right {
+  justify-content: flex-end;
   left: 226px;
   top: 10px;
   width: 160px;
   height: 218px;
 }
 .cover.mid {
-  left: 165px;
-  top: 251px;
-  width: 60px;
-  height: 60px;
-  border-radius: 50%;
+  left: 145px;
+  top: 180px;
+  width: 100px;
+  height: 116px;
+  border-radius: 40px;
 }
 .cover.over {
   background: #8ff0c426;
@@ -1612,7 +1619,7 @@ button.foe {
   min-height: 0;
 }
 .art svg,
-.unit svg {
+.unit .d {
   display: block;
   width: 100%;
   height: 100%;
@@ -1648,8 +1655,14 @@ button.foe {
   align-items: center;
   column-gap: 8px;
 }
-.wing.n2 .unit svg {
+.wing.n2 .unit .d {
   grid-row: 1 / 3;
+}
+/* Small places let the aura spill over the edges */
+.wing:not(.n1) .unit .d {
+  width: calc(100% + 28px);
+  height: calc(100% + 28px);
+  margin: -18px -14px -10px;
 }
 .wing.n2 .unit .n {
   align-self: end;

@@ -17,6 +17,14 @@ const FILE = 'file://' + path.join(__dirname, '../web/index.html'),
     }),
     page = await context.newPage(),
     errors = [];
+  // Keeps hold of the drones' graphics, so that they can be taken away
+  await page.addInitScript(() => {
+    const get = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (kind, ...more) {
+      if (kind !== 'webgl2') return get.call(this, kind, ...more);
+      return sessionStorage.plain ? null : (window.graphics = get.call(this, kind, ...more));
+    };
+  });
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => m.type() === 'error' && errors.push(m.text()));
   const load = async () => {
@@ -60,6 +68,16 @@ const FILE = 'file://' + path.join(__dirname, '../web/index.html'),
   await drag('.rack [data-p]', '.padzone', async () => assert.equal(await say(), 'Load into Drone 1'));
   assert.ok((await state()).r.packs.every(p => p.at === 0));
   step('dragging packs unloads and loads them');
+
+  // How many pixels of a drone's picture are filled in
+  const filled = spot =>
+    page.evaluate(spot => {
+      const c = document.querySelector(`[data-spot="${spot}"]`);
+      return c.getContext('2d').getImageData(0, 0, c.width, c.height).data.filter((v, i) => i % 4 === 3 && v > 200).length;
+    }, spot);
+  await page.waitForTimeout(400);
+  assert.ok((await filled('pad')) > 5000 && (await filled('bench')) > 500);
+  step('the hangar shows a drone, and the plan of the next one');
 
   await drag('.onpad [data-p]', '.cover.left', async () => {
     await page.waitForTimeout(450);
@@ -125,6 +143,41 @@ const FILE = 'file://' + path.join(__dirname, '../web/index.html'),
   await load();
   assert.equal((await state()).r.round, 1);
   step('a broken save starts a new run');
+
+  // Every affinity at once, in a fight
+  await page.evaluate(() => {
+    const old = JSON.parse(localStorage.packlab6),
+      packs = old.r.packs.slice(0, 3);
+    old.r.drones = ['fire', 'air', 'water', 'earth'].map(aff => ({ aff, burned: [] }));
+    old.r.packs = [0, 1, 2, 3].flatMap(at => packs.map((p, i) => ({ ...p, id: at * 3 + i, at })));
+    localStorage.packlab6 = JSON.stringify(old);
+  });
+  await load();
+  assert.equal((await state()).r.drones.length, 4);
+  await page.locator('[data-a="fight"]').tap();
+  await page.waitForTimeout(1500);
+  for (const n of [0, 1, 2, 3]) assert.ok((await filled(`wing${n}`)) > 500, `drone ${n + 1} is missing`);
+  await shot('wing');
+  assert.equal(await page.evaluate(() => document.querySelectorAll('[data-drone="4"]').length), 1);
+  step('each affinity has its drone in a fight');
+
+  // Android takes the graphics away in the background and gives them back later
+  const lose = await page.evaluateHandle(() => graphics.getExtension('WEBGL_lose_context'));
+  await lose.evaluate(l => l.loseContext());
+  await page.waitForTimeout(300);
+  assert.ok((await filled('wing0')) > 500);
+  await lose.evaluate(l => l.restoreContext());
+  await page.waitForTimeout(500);
+  assert.equal(await page.evaluate(() => graphics.isContextLost()), false);
+  assert.ok((await filled('wing0')) > 500);
+  await page.evaluate(() => (sessionStorage.plain = 1));
+  await load();
+  await page.waitForTimeout(600);
+  assert.ok((await filled('wing0')) > 500);
+  await page.evaluate(() => sessionStorage.clear());
+  step('drones survive losing the graphics, and are drawn without an aura where there are none');
+  await page.evaluate(() => localStorage.clear());
+  await load();
 
   let fights = 0;
   for (let n = 0; n < 250; n++)

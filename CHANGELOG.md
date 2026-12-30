@@ -6,6 +6,14 @@ history was reconstructed on 2026-12-29 from that chat and the files that surviv
 **Code kept** means the linked commit holds the files for that version. **Notes only** means the code for that version was
 overwritten by later ones and could not be recovered. Its changes are in the next version whose code was kept.
 
+## 0.14.0 - 2026-12-30
+
+- Each drone can play one card per turn for every pack loaded in it, instead of 2. It draws 4 again, however many packs it has.
+- The hangar shows how many cards a drone plays. Above 4 actions, the battle shows a number instead of a dot for each.
+- Runs in progress switch over, even in the middle of a fight, and offer a fresh start.
+- The screens stay as HTML instead of moving to Blood's interface library:
+  [decision 1](docs/adr/0001-keep-screens-as-html.md).
+
 ## 0.13.0 - 2026-12-29
 
 - Each drone draws one card per turn for every pack loaded in it, instead of 4. The hangar shows how many, and Tuning can still

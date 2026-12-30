@@ -43,7 +43,7 @@ test "improvising plays both cards for one action, once per turn, and adds Spare
         assert !g.improvise(0, 0, 2)
         assert g.improvise(0, 0, 1)
         assert g.foe.hp == 999 - 12
-        assert g.units[0].plays == 1
+        assert g.units[0].plays == 2
         assert g.units[0].disc[1].spare
         assert !g.improvise(0, 0, 1)
     }
@@ -70,7 +70,7 @@ test "fusions left alone cost both cards, and reinforced ones are kept" {
         assert !g.reinforce(0, 0)
         g.units[0].hand.push(used[1].clone())
         assert g.reinforce(0, 0)
-        assert g.units[0].plays == 0
+        assert g.units[0].plays == 1
         assert g.units[0].hand.len() == 1
         let won = r.win_round(g.fusions)
         assert won.kept == [Kept { fusion: .Iron, name: "Iron Twin Blast" }]
@@ -205,9 +205,10 @@ test "affinity boosts matching cards, unless the opponent shares the element" {
     }
 }
 
-test "each drone plays 2 of its own cards a turn" {
+test "a drone stops when its actions run out" {
     provide { Dice.Seeded(11) } {
-        let (_, g) = battle([marked(.Bar, "0:0", 0), marked(.Bar, "0:1", 0), marked(.Bar, "0:2", 0)], [])
+        let (_, g) = battle([marked(.Bar, "0:0", 0), marked(.Bar, "0:1", 0), marked(.Bar, "0:2", 0), marked(.Bar, "0:3", 0)], [])
+        assert g.play(0, 0)
         assert g.play(0, 0)
         assert g.play(0, 0)
         assert !g.play(0, 0)

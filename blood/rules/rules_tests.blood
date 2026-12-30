@@ -81,27 +81,33 @@ test "every card is somewhere, every turn" (seed: u64) {
     }
 }
 
-test "a drone draws one card for each pack loaded in it" (seed: u64) {
+test "a drone draws 4 cards and plays one for each pack loaded in it" (seed: u64) {
     provide { Dice.Seeded(seed) } {
         let r = new_run(Settings { hull: 400 })
-        assert r.start_fight().units[0].hand.len() == 3
+        assert r.start_fight().units[0].plays == 3
         for _ in 0..3 { let _ = r.gain_pack(.None, .None) }
-        assert r.start_fight().units[0].hand.len() == 3
+        assert r.start_fight().units[0].plays == 3
         r.drones.push(Drone {})
         r.packs[3].at = .Some(0)
         r.packs[4].at = .Some(1)
         r.packs[5].at = .Some(1)
         let g = r.start_fight()
-        assert g.units[0].hand.len() == 4
-        assert g.units[1].hand.len() == 2
-        g.end_turn()
-        assert g.units[0].hand.len() == 4
-        assert g.units[1].hand.len() == 2
+        for _ in 0..2 {
+            assert g.units[0].hand.len() == 4
+            assert g.units[1].hand.len() == 4
+            assert g.units[0].plays == 4
+            assert g.units[1].plays == 2
+            g.end_turn()
+        }
     }
 }
 
-test "a fixed draw setting overrides the packs" {
+test "fixed draw and play settings hold whatever is loaded" {
     provide { Dice.Seeded(1) } {
-        assert new_run(Settings { hand: 5 }).start_fight().units[0].hand.len() == 5
+        let g = new_run(Settings { hand: 5, plays: 1 }).start_fight()
+        assert g.units[0].hand.len() == 5
+        assert g.units[0].plays == 1
+        assert g.play(0, 0)
+        assert !g.play(0, 0)
     }
 }

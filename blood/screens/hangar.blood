@@ -291,10 +291,10 @@ priv fn Game.drone_html(s: Game) -> str {
     let on = ""
     for p in all { if !s.placed(p.id) { on.push(s.tile(p, Look { pad: true, to: "bay", class: "mini" })) } }
     let fit = if have >= need { "good" } else { "bad" }
-    let draws = if r.o.hand > 0 { "" } else { "<span>Draws ${all.len()}</span>" }
+    let plays = "<span>Plays ${r.acts(pad)}</span>"
     let next = (pad + 1) % r.drones.len()
     let swap = if r.drones.len() > 1 { "<button class='swap' data-a='pad:$next'>${drone_name(next)}$ARROW</button>" } else { "" }
-    "<div class='padzone' data-drop='bay'></div>$BIG_TOP<path d='M26 32Q60 14 94 32L86 58Q60 68 34 58Z' fill='$body'/>$BIG_END<div class='core' data-drop='core' role='img' aria-label='$name core, ${d.burned.len()} of ${r.o.affinity} packs burned'>$core</div><div class='coreslot'>$slot</div><div class='onpad' data-drop='bay'>$on</div><div class='tag'><b class='n'>$name</b><span>$aff</span><span class='$fit'>$have cards<br>needs $need</span>$draws</div>$swap"
+    "<div class='padzone' data-drop='bay'></div>$BIG_TOP<path d='M26 32Q60 14 94 32L86 58Q60 68 34 58Z' fill='$body'/>$BIG_END<div class='core' data-drop='core' role='img' aria-label='$name core, ${d.burned.len()} of ${r.o.affinity} packs burned'>$core</div><div class='coreslot'>$slot</div><div class='onpad' data-drop='bay'>$on</div><div class='tag'><b class='n'>$name</b><span>$aff</span><span class='$fit'>$have cards<br>needs $need</span>$plays</div>$swap"
 }
 
 const COVERS: str = "<button class='cover left' data-a='focus:1' data-drop='circle'><b class='n'>Change a pack</b></button><button class='cover right' data-a='focus:2' data-drop='bench'><b class='n'>Build a drone</b></button><button class='cover mid' data-a='focus:3' data-drop='core' aria-label='Open the affinity core'></button>"
@@ -490,7 +490,7 @@ priv fn Game.menu_panel(s: Game) -> str {
         let list = ""
         for v in t.values {
             if v == NONE { continue }
-            let text = if t.key == "hand" && v == 0 { "One per pack" } else { "$v" }
+            let text = if t.key == "plays" && v == 0 { "One per pack" } else { "$v" }
             list.push("<option value='$v' ${if v == now { "selected" } else { "" }}>$text</option>")
         }
         options.push("<label>${t.label}<select id='opt-${t.key}' data-o='${t.key}'>$list</select></label>")
@@ -516,8 +516,8 @@ const TUNING: [Tuning; 14] = [
     Tuning { key: "affinity", label: "Packs to set affinity", values: [1, 2, 3, 4, NONE] },
     Tuning { key: "reward", label: "Packs per win", values: [1, 2, 3, 4, NONE] },
     Tuning { key: "match", label: "Affinity bonus %", values: [25, 50, 75, 100, NONE] },
-    Tuning { key: "plays", label: "Cards played per drone", values: [1, 2, 3, NONE, NONE] },
-    Tuning { key: "hand", label: "Cards drawn per drone", values: [0, 3, 4, 5, 6] },
+    Tuning { key: "plays", label: "Cards played per drone", values: [0, 1, 2, 3, 4] },
+    Tuning { key: "hand", label: "Cards drawn per drone", values: [3, 4, 5, 6, NONE] },
     Tuning { key: "boss", label: "Rounds per act", values: [2, 3, 4, 5, 6] },
     Tuning { key: "improvise", label: "Fusions per turn", values: [1, 2, 3, NONE, NONE] },
     Tuning { key: "risk", label: "Risk per repeat burn %", values: [0, 10, 15, 25, 35] },

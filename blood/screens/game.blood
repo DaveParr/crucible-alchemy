@@ -34,7 +34,7 @@ pub struct Seats {
 /// Everything the game remembers. This is also the saved game.
 @derive(Eq, Show, std.Json)
 pub struct Game {
-    v: u64 = 6
+    v: u64 = 7
     /// Drones cost half as much since v0.12. Older saves are moved over once.
     halved: bool = false
     r: garbagetron.Run = garbagetron.Run {}
@@ -113,21 +113,29 @@ pub fn resume(text: str) -> Game needs { garbagetron.Dice } {
     let s = try { std.json.decode<Game>(text)? } catch {
         std.json.Bad { .. } => return fresh(garbagetron.Settings {}, 0)
     }
-    if (s.v != 5 && s.v != 6) || s.r.drones.len() == 0 || s.r.packs.len() == 0 {
+    if (s.v < 5 || s.v > 7) || s.r.drones.len() == 0 || s.r.packs.len() == 0 {
         return fresh(garbagetron.Settings {}, s.best)
     }
-    s.v = 6
+    let before = s.v
+    s.v = 7
     if !s.halved && s.r.o.drone == 10 {
         s.r.o.drone = 5
         s.r.o.network = 5
         if s.g.is_none() { s.r.finish_drones() }
     }
     s.halved = true
-    // Drones used to draw 4 cards whatever they carried
-    if s.r.rules < 10 && s.r.o.hand == 4 { s.r.o.hand = 0 }
+    // Drones used to play 2 cards whatever they carried. In 0.13 they drew one for each pack, written as 0
+    if before < 7 {
+        if s.r.o.plays == 2 { s.r.o.plays = 0 }
+        if s.r.o.hand == 0 { s.r.o.hand = 4 }
+    }
     if s.g is .Some(old) {
         let g = old.clone()
-        for u in mut g.units { if u.draws == 0 { u.draws = s.r.draws(u.di) } }
+        if before < 7 {
+            g.o.hand = s.r.o.hand
+            g.o.plays = s.r.o.plays
+            for u in mut g.units { u.acts = s.r.acts(u.di) }
+        }
         s.g = .Some(move g)
     }
     s.held = .None

@@ -175,8 +175,11 @@ priv fn Game.battle_say(s: Game, g: garbagetron.Fight, u: garbagetron.Unit) -> s
         return says(g, u, u.hand[a])
     }
     if g.log.len() > 0 { return g.log.clone() }
-    "Drag a card up to play it. Each drone has ${plural(g.o.plays, "action")} a turn."
+    "Drag a card up to play it. ${drone_name(u.di)} has ${plural(u.acts, "action")} a turn."
 }
+
+/// A drone with more actions than this shows a number instead of a dot for each.
+const MOST_PIPS: u64 = 4
 
 priv fn Game.battle_html(mut s: Game, g: garbagetron.Fight) -> str {
     if s.unit >= g.units.len() { s.unit = 0 }
@@ -195,7 +198,11 @@ priv fn Game.battle_html(mut s: Game, g: garbagetron.Fight) -> str {
         let x = g.units[i].clone()
         let on = i == s.unit
         let pips = ""
-        for k in 0..std.num.max(g.o.plays, x.plays) { pips.push(if k < x.plays { "<i class='on'></i>" } else { "<i></i>" }) }
+        if x.acts > MOST_PIPS {
+            pips = "<i class='${if x.plays > 0 { "on" } else { "" }}'></i><b class='n'>${x.plays}</b>"
+        } else {
+            for k in 0..x.acts { pips.push(if k < x.plays { "<i class='on'></i>" } else { "<i></i>" }) }
+        }
         wing.push("<button class='unit ${if on { "on" } else { "" }}' data-a='unit:$i' aria-pressed='$on' aria-label='${drone_name(x.di)}, ${plural(x.plays, "action")} left'>${drone_art(x.aff)}<b class='n'>${drone_name(x.di)}</b><span class='pips'>$pips</span></button>")
     }
     let count = "<p class='count'>Round ${s.r.round}, turn ${g.turn}. ${plural(u.draw.len(), "card")} left to draw</p>"

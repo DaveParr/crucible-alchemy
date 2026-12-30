@@ -87,17 +87,17 @@ const FILE = 'file://' + path.join(__dirname, '../web/index.html'),
   step('holding a pack opens it, and lifting the finger leaves it open');
 
   await page.locator('[data-a="fight"]').tap();
-  assert.equal((await state()).g.units[0].hand.length, 3);
+  assert.equal((await state()).g.units[0].hand.length, 4);
   await page.waitForTimeout(500);
   await drag('[data-c="1"]', '.foerow', async () => assert.match(await say(), /^Let go to play it/));
-  assert.equal((await state()).g.units[0].plays, 1);
+  assert.equal((await state()).g.units[0].plays, 2);
   await shot('battle');
   // Chromium's emulated touch drops the first tap after a drag, as it did in the JavaScript version
   await page.locator('[data-c]').first().tap();
   if ((await state()).lift === null) await page.locator('[data-c]').first().tap();
   assert.equal((await state()).lift, 0);
   await page.locator('[data-a="playc"]').tap();
-  assert.equal((await state()).g.units[0].plays, 0);
+  assert.equal((await state()).g.units[0].plays, 1);
   step('cards can be dragged or tapped to play them');
 
   const words = () => page.locator('#app').textContent();
@@ -111,12 +111,13 @@ const FILE = 'file://' + path.join(__dirname, '../web/index.html'),
       const old = { ...JSON.parse(localStorage.packlab6), v: 5, best: key.length };
       old.r.rules = 9;
       old.r.o.hand = 4;
+      old.r.o.plays = 2;
       localStorage.clear();
       localStorage[key] = JSON.stringify(old);
     }, key);
     await load();
     s = await state();
-    assert.deepEqual([s.best, s.r.o.hand, s.v], [key.length, 0, 6]);
+    assert.deepEqual([s.best, s.r.o.hand, s.r.o.plays, s.v], [key.length, 4, 0, 7]);
   }
   step('saves from the JavaScript version open');
 

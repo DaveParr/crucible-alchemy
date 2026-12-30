@@ -1,7 +1,7 @@
 # Garbagetron
 
 Prototype of a deckbuilder where you destroy small card packs to alter other packs, then fight with drones over a run of tougher rounds.
-Original design notes: `docs/design-notes.md`. Treat them as the source of intent.
+Original design notes: `docs/design-notes.md`. Treat them as the source of intent. Decisions are recorded in `docs/adr/`.
 
 ## Commands
 
@@ -62,12 +62,13 @@ A pack can be loaded into a drone, where it stays and is reusable, or burned for
 
 Each drone has its own deck, made of the packs loaded in it, and needs 10 cards to fly. Cards from packs that match its
 affinity count double, so a specialised drone can fly on one untouched pack. Extra packs are allowed. Each turn every
-drone draws one card for each pack loaded in it, and plays 2.
+drone draws 4 cards and can play one for each pack loaded in it. `plays: 0` in the settings means one per pack, and any
+other number fixes it.
 Affinity gives matching cards +50% value, unless the opponent has that element.
 A burn is refused if it would leave too few cards to fly any drone.
 Drones can't be lost. The run ends when the ship's hull reaches 0.
 
-The draw was asked for by the designer. `hand: 0` in the settings means one per pack, and any other number fixes it.
+The designer chose the play limit in place of 0.13's rule, which was to draw one card per pack and play 2.
 
 ### Fusions
 
@@ -109,7 +110,7 @@ polished one gives a choice of two common discoveries, or 2 extra packs once the
 After the first boss, enemies are 10% stronger but grow at half speed (`FUSED`, `EASE`).
 
 **Decided by the designer:** the four uses for a pack, 3 packs for affinity, 5 for the first new drone and more for each one after, 1 drone and 3 packs at the
-start, 2 packs per win, minimum packs per drone that falls over time, Fire and Air roles.
+start, 2 packs per win, minimum packs per drone that falls over time, one card played per loaded pack, Fire and Air roles.
 
 Also theirs: improvising fuses two cards mid-battle, reinforcing needs a Spare Parts card, failed fusions lose both cards,
 and marks limit which cards can fuse. Fusing sits behind a mid-game boss, improvising unlocks discoveries, and everything
@@ -124,23 +125,25 @@ pack's range, instead of always adding, was their idea too.
 **Interpretations by Claude, check with the designer:** drone costs are counted in packs; affinity by majority; each drone
 draws and plays only its own cards; hull repairs fully; runs are endless; polished enemies are optional and start in act 2.
 
-**Placeholders Claude made up:** Water and Earth roles, card effects and numbers, cards drawn and played, the match
+**Placeholders Claude made up:** Water and Earth roles, card effects and numbers, cards drawn, the match
 bonus, the opponents and how they scale, all names and art.
 
 ## Balance so far (3,000 runs per plan, simple greedy player that always fights polished enemies)
 
-| Plan | Average wins | Beat first boss | More wins after it | With the old draw of 4 |
-| --- | --- | --- | --- | --- |
-| Load every pack | 3.3 | 15% | 2.4 | 2.7 |
-| Load the best, burn nothing | 1.8 | 1% | 0.6 | 3.1 |
-| Upgrade packs | 2.9 | 17% | 2.7 | 4.2 |
-| Affinity, then upgrades | 1.8 | 7% | 1.9 | 4.6 |
-| Affinity, then load all | 2.5 | 15% | 2.5 | 2.9 |
-| Save for a second drone | 5.2 | 31% | 9.9 | 12.1 |
-| All drones, then share out | 5.1 | 31% | 9.5 | 12.7 |
+| Plan | Average wins | Beat first boss | More wins after it | In 0.13 | In 0.12 |
+| --- | --- | --- | --- | --- | --- |
+| Load every pack | 5.2 | 76% | 1.9 | 3.3 | 2.7 |
+| Load the best, burn nothing | 3.6 | 14% | 4.9 | 1.8 | 3.1 |
+| Upgrade packs | 12.2 | 78% | 11.0 | 2.9 | 4.2 |
+| Affinity, then upgrades | 7.1 | 44% | 9.6 | 1.8 | 4.6 |
+| Affinity, then load all | 5.5 | 79% | 2.4 | 2.5 | 2.9 |
+| Save for a second drone | 24.4 | 82% | 25.6 | 5.2 | 12.1 |
+| All drones, then share out | 23.8 | 82% | 24.8 | 5.1 | 12.7 |
 
-- Drawing by pack made the game harder for every plan except loading everything. A specialised drone on one or two packs
-  sees very few cards, so affinity is now a weak plan. Enemies haven't been adjusted. That is a question for the designer.
+- Playing by pack made the game much easier for every plan, because a new run now plays 3 cards a turn instead of 2. Runs stop
+  at 39 wins in the simulator, so the drone plans would go even further. Enemies haven't been adjusted. That is a question for
+  the designer. Saving for a second drone wins 11.7 with `foe=115` and 2.6 with `foe=130` (600 runs each).
+- A drone still draws 4 cards, so a fifth pack adds an action it can only use after Recycle draws more.
 - One pack can no longer be upgraded forever. When Earth always added 2, 40 spare packs took a pack's average card from
   about 3.5 to 20. Regenerating the range caps that near 9 by itself, and near 7 with risky repeats.
 - Always fighting polished enemies costs this player a little. Compare with `npm run sim -- 3000 nopolish`.
@@ -174,8 +177,8 @@ bonus, the opponents and how they scale, all names and art.
 ## Watch out for
 
 - Blood has no backward compatibility before 1.0, so `blood/workspace.blood` pins 0.0.26. Upgrading may mean changing code.
-- The screens are HTML and CSS written by Blood. Blood also has an interface library of its own, `ui`, with browser and Android
-  hosts, but it would mean drawing every screen again, and its browser host is itself JavaScript.
+- The screens are HTML and CSS written by Blood. The designer decided against Blood's own interface library, `ui`, after a trial:
+  see `docs/adr/0001-keep-screens-as-html.md`.
 - The build turns WebAssembly's SIMD instructions off, because older Android web views can't run them.
 - If the module crashes, the page goes back to the last save.
 - The JavaScript rules and screens are in Git up to `cc0f424`. The Blood version was compared with them screen by screen before they went.

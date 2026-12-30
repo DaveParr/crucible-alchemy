@@ -225,7 +225,7 @@ pub fn Discovery.text(d: Discovery) -> str {
 
 /// Raise this whenever a rule changes how a run starts or plays. Runs begun under a lower number offer
 /// a fresh start.
-pub const RULES: u64 = 10
+pub const RULES: u64 = 11
 pub const MAX_DRONES: u64 = 4
 /// Earth rolls a new maximum in this span: good for low packs, a gamble for high ones, never endless.
 pub const EARTH_MIN: i64 = 6
@@ -246,10 +246,10 @@ pub struct Settings {
     drone: u64 = 5
     /// Packs added to that for every one built after it.
     network: u64 = 5
-    /// Cards each drone draws per turn. 0 means one for each pack loaded in it.
-    hand: u64 = 0
-    /// Cards each drone plays per turn.
-    plays: u64 = 2
+    /// Cards each drone draws per turn.
+    hand: u64 = 4
+    /// Cards each drone plays per turn. 0 means one for each pack loaded in it.
+    plays: u64 = 0
     /// Affinity bonus, percent.
     @std.Json(rename: "match")
     match_bonus: i64 = 50

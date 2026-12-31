@@ -159,7 +159,9 @@ const FILE = 'file://' + path.join(__dirname, '../web/index.html'),
   for (const n of [0, 1, 2, 3]) assert.ok((await filled(`wing${n}`)) > 500, `drone ${n + 1} is missing`);
   await shot('wing');
   assert.equal(await page.evaluate(() => document.querySelectorAll('[data-drone="4"]').length), 1);
-  step('each affinity has its drone in a fight');
+  for (const spot of ['foe', 'ours']) assert.ok((await filled(spot)) > 3000, `${spot} is missing`);
+  step('each affinity has its drone in a fight, and both ships are there');
+
 
   // Android takes the graphics away in the background and gives them back later
   const lose = await page.evaluateHandle(() => graphics.getExtension('WEBGL_lose_context'));

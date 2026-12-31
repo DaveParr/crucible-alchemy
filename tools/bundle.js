@@ -13,11 +13,15 @@ if (process.argv[2]) {
     text = f => `'${fs.readFileSync(f).toString('base64')}'`,
     aura = fs.readFileSync(path.join(__dirname, '../blood/drones/aura.glsl'), 'utf8');
   fs.writeFileSync(path.join(web, 'game.js'), `${note}const GAME =\n  ${text(process.argv[2])};\n`);
-  fs.writeFileSync(path.join(web, 'models.js'), `${note}const MODELS =\n  ${text(process.argv[3])};\nconst AURA = ${JSON.stringify(aura.trim())};\n`);
+  fs.writeFileSync(
+    path.join(web, 'models.js'),
+    `${note}const MODELS =\n  ${text(process.argv[3])};\nconst AURA = ${JSON.stringify(aura.trim())};\n`,
+  );
 }
 const css = read('style.css').replace(
-  /url\(["']?(fonts\/[^"')]+)["']?\)/g,
-  (_, f) => `url(data:font/woff2;base64,${fs.readFileSync(path.join(web, f)).toString('base64')})`,
+  /url\(["']?((?:fonts|art)\/[^"')]+)["']?\)/g,
+  (_, f) =>
+    `url(data:${f.endsWith('webp') ? 'image/webp' : 'font/woff2'};base64,${fs.readFileSync(path.join(web, f)).toString('base64')})`,
 );
 const html = read('index.html')
   .replace('<link rel="stylesheet" href="style.css">', () => `<style>\n${css}</style>`)

@@ -1,16 +1,29 @@
 namespace garbagetron.drones
 
-/// The affinities as the page numbers them: 0 is the base, with none, then fire, air, water and earth.
-pub const KINDS: u32 = 5
+/// The machines as the page numbers them. 0 is the base drone, with no affinity, then fire, air, water and earth. 5 is
+/// Cinder Choir, 6 Basalt Synod, 7 Vapour Court and 8 your own ship.
+pub const KINDS: u32 = 9
 
+/// A machine by its number, plus `FLAGSHIP` if it is a boss.
 pub fn build(kind: u32) -> Model {
     let m = Model {}
-    match kind {
+    match kind & 15 {
         1 => m.furnace()
         2 => m.watchtower()
         3 => m.sounder()
         4 => m.bedrock()
+        5 => m.choir()
+        6 => m.synod()
+        7 => m.court()
+        8 => m.ark()
         _ => m.blank()
+    }
+    if kind & FLAGSHIP != 0 {
+        match kind & 15 {
+            5 => m.flag(3.1, 1.9, 0.1)
+            6 => m.flag(2.4, 1.6, 0.6)
+            _ => m.flag(2.3, 2.1, -0.3)
+        }
     }
     m
 }

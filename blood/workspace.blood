@@ -1,7 +1,8 @@
 /// Garbagetron: `rules` has every rule, `screens` draws the game and turns taps into moves, `web` builds
-/// both as one WebAssembly module, `drones` draws the drones in 3D as a second one, and `sim` plays runs by itself
+/// both as one WebAssembly module, `drones` draws the drones in 3D as a second one, `scenery` paints the
+/// pictures that never change, and `sim` plays runs by itself
 /// to test the balance.
 Workspace {
-    members: ["rules", "screens", "web", "drones", "sim"]
+    members: ["rules", "screens", "web", "drones", "scenery", "sim"]
     toolchain: "0.0.26"
 }

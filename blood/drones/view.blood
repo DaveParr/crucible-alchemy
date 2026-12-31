@@ -9,7 +9,25 @@ pub struct Drone {
 
 pub fn Drone.new(kind: u32) -> Drone {
     let model = build(kind)
-    Drone { frame: frame(model, kind != 0), skin: Skin.new(model, kind), model }
+    Drone { frame: frame(model, element(kind) != 0), skin: Skin.new(model, kind, FINE), model }
+}
+
+/// Which aura a machine has: none, fire, air, water or earth, numbered as the drones are.
+pub fn element(kind: u32) -> u32 {
+    match kind & 15 {
+        5 => 1
+        6 => 4
+        7 => 2
+        8 => 0
+        k => k
+    }
+}
+
+/// A set, ready for `still`. Its paint has `fine` dots to a unit, and is finished at once.
+pub fn Drone.of(move model: Model, kind: u32, fine: f32) -> Drone {
+    let skin = Skin.new(model, kind, fine)
+    while skin.paint(model, 1000000) {}
+    Drone { frame: Frame { middle: ORIGIN, out: 1.0, up: 1.0, floor: 0.0 }, skin, model }
 }
 
 /// How the drone is held for one picture. Turns are in radians.
@@ -61,8 +79,8 @@ fn frame(m: Model, aura: bool) -> Frame {
 
 const INK: u32 = 0xff0d0e10
 /// A plan's lines and what is between them.
-const CHALK: u32 = 0xffdcc4d3
-const PLAN: u32 = 0xff33222a
+const CHALK: u32 = 0xffb4cdd2
+const PLAN: u32 = 0xff40372a
 
 /// How much light a face gets, out of 256: one lamp high on the left, a cool fill from the right.
 fn light(n: Point) -> u32 {
@@ -158,11 +176,19 @@ fn over(under: u32, ink: u32, by: u32) -> u32 {
 /// Half the camera's view is this times as high as it is far away.
 const LENS: f32 = 0.2553
 
-/// Where the camera sees a point. Depth goes from 0 at 6 units before the drone's middle to 1 at 6 behind.
-fn see(away: f32, p: Point, wide: f32, high: f32) -> Dot {
-    let far = away - p.z
-    let k = high * 0.5 / (LENS * far)
-    Dot { x: wide * 0.5 + p.x * k, y: high * 0.5 - p.y * k, z: (away + 6.0) / 12.0 * (1.0 - (away - 6.0) / far) }
+/// How the camera sees: how far back from the middle it stands, where the middle lands on the picture, how many pixels
+/// one unit covers when it is one unit away, and the nearest and furthest it can see.
+@derive(Copy)
+struct Eye { away: f32, x: f32, y: f32, zoom: f32, near: f32, end: f32 }
+
+/// An eye that sees 6 units before the middle and 6 behind.
+fn eye(away: f32, wide: f32, high: f32) -> Eye { Eye { away, x: wide * 0.5, y: high * 0.5, zoom: high * 0.5 / LENS, near: away - 6.0, end: away + 6.0 } }
+
+/// Where the camera sees a point. Depth goes from 0 at the nearest to 1 at the furthest.
+fn see(e: Eye, p: Point) -> Dot {
+    let far = e.away - p.z
+    let k = e.zoom / far
+    Dot { x: e.x + p.x * k, y: e.y - p.y * k, z: e.end / (e.end - e.near) * (1.0 - e.near / far) }
 }
 
 /// Where a joint has got to about the point it is fixed to.
@@ -233,6 +259,7 @@ pub fn Drone.aura(v: Drone, pose: Pose, w: u64, h: u64, solid: [u16], mut glow: 
     let wide = w.to_f32()
     let high = h.to_f32()
     let Camera { away, body, .. } = v.camera(pose, wide, high)
+    let look = eye(away, wide, high)
     let unit = 0.5 / LENS / away
     jets[0] = v.model.jets.len().to_f32()
     jets[1] = pose.tilt
@@ -246,8 +273,8 @@ pub fn Drone.aura(v: Drone, pose: Pose, w: u64, h: u64, solid: [u16], mut glow: 
         let j = v.model.jets[i]
         let a = body.point(j.at)
         let b = body.point(j.at.add(j.out))
-        let from = see(away, a, wide, high)
-        let to = see(away, b, wide, high)
+        let from = see(look, a)
+        let to = see(look, b)
         let k = 7 + i * 7
         jets[k] = from.x / high
         jets[k + 1] = from.y / high
@@ -294,11 +321,21 @@ pub fn Drone.draw(v: Drone, pose: Pose, w: u64, h: u64, mut out: [u32], mut dept
     }
     // Solids past this one are still only a plan
     let last = std.f32.round(v.model.solids.to_f32() * std.f32.clamp(pose.built, 0.0, 1.0)).to_u16()
-    let wide = w.to_f32()
-    let high = h.to_f32()
-    let Camera { away, scene, body } = v.camera(pose, wide, high)
+    let Camera { away, scene, body } = v.camera(pose, w.to_f32(), h.to_f32())
     let moves: Vec<Place> = [scene, body]
     for j in v.model.joints { moves.push(body.mul(j.now(pose.clock))) }
+    v.fill(eye(away, w.to_f32(), h.to_f32()), moves, last, pose.ground, w, h, mut out, mut depth, mut solid)
+}
+
+/// Draws a set as `scenery` keeps it. `x` and `y` are the page's point at the top left of the picture, and `fine` how many
+/// pixels there are to a point.
+pub fn Drone.still(v: Drone, x: f32, y: f32, fine: f32, w: u64, h: u64, mut out: [u32], mut depth: [f32], mut solid: [u16]) {
+    for i in 0..w * h { depth[i] = 1.0 }
+    let look = Eye { away: STAND, x: (195.0 - x) * fine, y: (150.0 - y) * fine, zoom: STAND * GRAIN * fine, near: 8.0, end: 260.0 }
+    v.fill(look, [ORIGIN_PLACE, ORIGIN_PLACE], v.model.solids.to_u16(), true, w, h, mut out, mut depth, mut solid)
+}
+
+fn Drone.fill(v: Drone, look: Eye, moves: [Place], last: u16, ground: bool, w: u64, h: u64, mut out: [u32], mut depth: [f32], mut solid: [u16]) {
     for pass in 0..2 {
         for i in 0..v.model.faces.len() {
             let f = v.model.faces[i]
@@ -306,17 +343,17 @@ pub fn Drone.draw(v: Drone, pose: Pose, w: u64, h: u64, mut out: [u32], mut dept
             let clear = f.paint == .Blur || f.paint == .Shadow
             if clear != (pass == 1) { continue }
             let plan = f.solid > last
-            if clear && (plan || (f.paint == .Shadow && !pose.ground)) { continue }
+            if clear && (plan || (f.paint == .Shadow && !ground)) { continue }
             let move_by = moves[f.part.to_u64()]
             let a = move_by.point(f.a)
             let n = move_by.turn(f.normal)
             // Faces pointing away can't be seen, except through a rotor
-            if f.paint != .Blur && n.dot(Point.new(-a.x, -a.y, away - a.z)) <= 0.0 { continue }
+            if f.paint != .Blur && n.dot(Point.new(-a.x, -a.y, look.away - a.z)) <= 0.0 { continue }
             v.skin.fill(
                 Fill {
-                    a: see(away, a, wide, high)
-                    b: see(away, move_by.point(f.b), wide, high)
-                    c: see(away, move_by.point(f.c), wide, high)
+                    a: see(look, a)
+                    b: see(look, move_by.point(f.b))
+                    c: see(look, move_by.point(f.c))
                     light: match f.paint { .Lamp | .Core | .Shadow | .Blur => 256, _ => light(n) }
                     solid: f.solid
                     blend: match f.paint { .Shadow => 120, .Blur => 34, _ => 0 }

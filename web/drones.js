@@ -1,13 +1,18 @@
-// Draws the drones in 3D wherever a screen has a <canvas data-drone>. The models, paint and drawing are written in
+// Draws the drones and ships in 3D wherever a screen has a <canvas data-drone>. The models, paint and drawing are written in
 // Blood and arrive as WebAssembly in models.js. A shader adds the aura and thrust. This file only passes pictures on.
 const Drones = (() => {
   const still = matchMedia('(prefers-reduced-motion: reduce)'),
-    MARKS = ['#8a8390', '#d9562f', '#e3b22c', '#3f86c4', '#5f9c4e'].map(c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255)),
+    ELEMENT = [0, 1, 2, 3, 4, 1, 4, 2, 0], // each machine's aura: see drones/shapes.blood for which is which
+    PUSH = [0, 1, 2, 3, 4, 1, 4, 2, 1], // and what drives it
+    MARKS = ['#8a8390', '#d9562f', '#e3b22c', '#3f86c4', '#5f9c4e', '#d9562f', '#5f9c4e', '#e3b22c', '#5fae8e'].map(c =>
+      [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255),
+    ),
     JETS = 4,
     NUMBERS = 7 + JETS * 7,
     GAP = 1000 / 30, // cards are read, not raced, so 30 pictures a second saves the battery
     BUDGET = 8, // milliseconds a picture that painting may take
     kept = new Map(), // the canvases by spot, so that a new screen doesn't restart them
+    drawn = new WeakMap(), // what each still picture shows
     models = []; // by kind: the handle, and whether there is more to paint
   let x, // what the module exports
     gl,
@@ -41,7 +46,7 @@ const Drones = (() => {
     }
     gl.useProgram(program);
     shader = {};
-    for (const n of 'body glow depth deep size mid T unit tilt element jets jet jetr mark'.split(' '))
+    for (const n of 'body glow depth deep size mid T unit tilt element push jets jet jetr mark'.split(' '))
       shader[n] = gl.getUniformLocation(program, n);
     // The drone's own pixels stay sharp, and its glow is smoothed
     [gl.NEAREST, gl.LINEAR, gl.NEAREST].forEach((how, i) => {
@@ -56,7 +61,7 @@ const Drones = (() => {
     gl.uniform1i(shader.glow, 1);
     gl.uniform1i(shader.depth, 2);
   }
-  function aura(kind, w, h, places) {
+  function aura(kind, plain, w, h, places) {
     const image = (i, inside, w, h, kind, type, data) => {
         gl.activeTexture(gl.TEXTURE0 + i);
         gl.texImage2D(gl.TEXTURE_2D, 0, inside, w, h, 0, kind, type, data);
@@ -85,11 +90,12 @@ const Drones = (() => {
     gl.uniform1f(shader.unit, unit);
     gl.uniform1f(shader.tilt, tilt);
     gl.uniform1f(shader.deep, deep);
-    gl.uniform1i(shader.element, kind);
+    gl.uniform1i(shader.element, plain ? 0 : ELEMENT[kind & 15]);
+    gl.uniform1i(shader.push, plain ? 0 : PUSH[kind & 15]);
     gl.uniform1i(shader.jets, Math.min(JETS, count));
     gl.uniform4fv(shader.jet, ends);
     gl.uniform3fv(shader.jetr, wide);
-    gl.uniform3fv(shader.mark, MARKS[kind]);
+    gl.uniform3fv(shader.mark, MARKS[kind & 15]);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
@@ -98,6 +104,9 @@ const Drones = (() => {
   function pose(spot, t) {
     if (spot === 'pad') return [0.5 + t * 0.35, 0.16, t, 0];
     if (spot === 'bench') return [0.45 + Math.sin(t * 0.4) * 0.5, 0.14, t, 0];
+    if (spot === 'foe') return [-0.6 + Math.sin(t * 0.4) * 0.16, 0.1, t, 1];
+    if (spot === 'ours') return [0.85 + Math.sin(t * 0.45 + 2) * 0.14, 0.14, t + 5, 1];
+    if (spot.startsWith('icon')) return [-0.6, 0.1, 1, 0];
     const n = +spot.slice(4);
     return [0.7 + Math.sin(t * 0.5 + n * 1.7) * 0.28, 0.14, t + n * 2.3, 1];
   }
@@ -113,29 +122,35 @@ const Drones = (() => {
       h = Math.max(16, Math.round((box.height * k) / 16) * 16),
       size = w * h,
       cells = (w >> 3) * (h >> 3);
+    const { spot, drone, built } = c.dataset,
+      kind = +drone,
+      m = model(kind);
+    if (spot.startsWith('icon')) {
+      const now = [drone, w, h, m.more, !!shader].join();
+      if (drawn.get(c) === now) return;
+      drawn.set(c, now);
+    }
     if (size > room) {
       if (at) x.blood_free(at, room * 11);
       room = size;
       at = x.blood_alloc(room * 11, 16) >>> 0;
       if (!at) throw new Error('No memory for the drones');
     }
-    const { spot, drone, built } = c.dataset,
-      kind = +drone,
-      out = at,
+    const out = at,
       depth = out + size * 4,
       solid = depth + size * 4,
       glow = (solid + size * 2 + 15) & ~15,
       jets = small + 32,
       [yaw, tilt, clock, ground] = pose(spot, t);
     new Float32Array(x.memory.buffer, small, 5).set([yaw, tilt, clock % 600, built / 10, ground]);
-    x.drone_draw(model(kind).handle, small, 5, w, h, out, size, depth, size, solid, size, glow, cells, jets, NUMBERS);
+    x.drone_draw(m.handle, small, 5, w, h, out, size, depth, size, solid, size, glow, cells, jets, NUMBERS);
     if (c.width !== w || c.height !== h) {
       c.width = w;
       c.height = h;
     }
     const ink = c.getContext('2d');
     if (shader) {
-      aura(kind, w, h, { out, depth, glow, jets });
+      aura(kind, spot.startsWith('icon'), w, h, { out, depth, glow, jets });
       ink.globalCompositeOperation = 'copy';
       ink.drawImage(sheet, 0, sheet.height - h, w, h, 0, 0, w, h);
     } else ink.putImageData(new ImageData(new Uint8ClampedArray(x.memory.buffer, out, size * 4), w, h), 0, 0);
@@ -162,7 +177,9 @@ const Drones = (() => {
     last = now;
     fresh = false;
     // The wear is painted on over the first pictures
-    if (next) for (const from = performance.now(); next.more && performance.now() - from < BUDGET; ) next.more = !!x.drone_paint(next.handle, 2000);
+    if (next)
+      for (const from = performance.now(); next.more && performance.now() - from < BUDGET;)
+        next.more = !!x.drone_paint(next.handle, 2000);
     for (const c of here) draw(c, still.matches ? 0 : now / 1000);
   }
 

@@ -5,7 +5,8 @@ precision highp float;
 uniform sampler2D body, glow, depth;
 uniform vec2 size, mid;
 uniform float T, unit, tilt, deep;
-uniform int element, jets;
+// Which aura it has, and what drives it: fire, air, water or earth from 1, or 0 for none
+uniform int element, push, jets;
 uniform vec4 jet[4];
 // How wide each is, and its depth at each end
 uniform vec3 jetr[4];
@@ -42,13 +43,13 @@ vec4 thrust(int i, vec2 p, out float z) {
   t = mix(.35, t, smoothstep(.2, 1.5, l / r));
   // Narrow in the throat, and as wide as the mouth once out
   float open = mix(.55, 1., smoothstep(0., .22, t));
-  if (element == 1) {
+  if (push == 1) {
     float w = open * mix(1., .2, t) * (.72 + .55 * noise(vec2(s * 1.8 + id, t * 3.5 - T * 7.))), k = 1. - far / w;
     k -= t * .18;
     vec3 c = mix(vec3(.70, .16, .07), vec3(.95, .42, .12), cut(.24, k)); c = mix(c, vec3(1., .80, .38), cut(.46, k)); c = mix(c, vec3(1., .97, .82), cut(.68, k));
     return vec4(c, cut(.02, k));
   }
-  if (element == 3) {
+  if (push == 3) {
     float w = open * .62 + .22 * t + .12 * noise(vec2(id, t * 5. - T * 6.)), k = 1. - far / w, run = noise(vec2(s * 3.4 + id, t * 2.6 - T * 5.));
     vec3 c = mix(vec3(.20, .50, .66), vec3(.48, .76, .86), cut(.5, run)); c = mix(c, vec3(.95, .98, .97), max(cut(.72, run), 1. - cut(.2, k)));
     vec4 v = vec4(c, cut(.0, k) * .92);
@@ -59,7 +60,7 @@ vec4 thrust(int i, vec2 p, out float z) {
     z = jetr[i].z - (p.y - jet[i].w) * sunk;
     return vec4(vec3(.95, .98, .97), ring * .9);
   }
-  if (element == 4) {
+  if (push == 4) {
     vec4 v = vec4(mix(mark, vec3(1.), .25), 0.);
     for (int k = 0; k < 4; k++) {
       float n = fract(float(k) / 4. + T * .32), wide = 1.05 + .35 * n;

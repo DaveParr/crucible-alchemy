@@ -191,8 +191,8 @@ priv fn Game.battle_html(mut s: Game, g: garbagetron.Fight) -> str {
     let m = g.me
     let theirs = stats([(g.foe.sh, "Shield"), (g.foe.cor, "Corrosion"), (g.foe.jam, "Jam")])
     let ours = stats([(m.sh, "Shield"), (m.spikes, "Spikes"), (m.expose, "Expose"), (m.leak, "Leak")])
-    let foe = "<div class='foerow'><div class='who'><b class='n'>${g.foe.n}</b><div class='bar theirs'><i style='width:${share(g.foe.hp.to_f64(), g.foe.max.to_f64())}'></i></div><div class='st'>${g.foe.hp} of ${g.foe.max} hull<br>$theirs</div><div class='intent'>${intent(g)}</div></div><div class='art ${if s.hf { "hit" } else { "" }}'>${foe_art(Foe { faction: g.fi, boss: g.foe.boss, hard: g.foe.hard })}</div></div>"
-    let ship = "<div class='who'><div class='art ${if s.hm { "hit" } else { "" }}'><svg viewBox='-24 14 236 106' aria-hidden='true'>$SHIP</svg></div><div class='bar'><i style='width:${share(m.hp.to_f64(), m.max.to_f64())}'></i></div><div class='st'>${m.hp} of ${m.max} hull<br>$ours</div></div>"
+    let foe = "<div class='foerow'><div class='who'><b class='n'>${g.foe.n}</b><div class='bar theirs'><i style='width:${share(g.foe.hp.to_f64(), g.foe.max.to_f64())}'></i></div><div class='st'>${g.foe.hp} of ${g.foe.max} hull<br>$theirs</div><div class='intent'>${intent(g)}</div></div><div class='art ${if s.hf { "hit" } else { "" }}'>${foe_art(Foe { faction: g.fi, boss: g.foe.boss, hard: g.foe.hard }, "foe")}</div></div>"
+    let ship = "<div class='who'><div class='art ${if s.hm { "hit" } else { "" }}'>${ship_art("ours")}</div><div class='bar'><i style='width:${share(m.hp.to_f64(), m.max.to_f64())}'></i></div><div class='st'>${m.hp} of ${m.max} hull<br>$ours</div></div>"
     let wing = ""
     for i in 0..g.units.len() {
         let x = g.units[i].clone()
@@ -206,7 +206,7 @@ priv fn Game.battle_html(mut s: Game, g: garbagetron.Fight) -> str {
         wing.push("<button class='unit ${if on { "on" } else { "" }}' data-a='unit:$i' aria-pressed='$on' aria-label='${drone_name(x.di)}, ${plural(x.plays, "action")} left'>${drone_art(x.aff, "wing$i")}<b class='n'>${drone_name(x.di)}</b><span class='pips'>$pips</span></button>")
     }
     let count = "<p class='count'>Round ${s.r.round}, turn ${g.turn}. ${plural(u.draw.len(), "card")} left to draw</p>"
-    "<div class='battle'><div class='scene' data-drop='field'>$GROUND$foe<div class='ourrow'>$ship<div class='wing n${g.units.len()}'>$wing</div></div></div><div class='tray'><p class='say' role='status'>${s.battle_say(g, u)}</p><div class='fan' data-unit='${s.unit}' data-turn='${g.turn}'>$cards</div><div class='foot'>${s.battle_foot(g, u)}</div>$count</div></div>"
+    "<div class='battle'><div class='scene' data-drop='field'>$foe<div class='ourrow'>$ship<div class='wing n${g.units.len()}'>$wing</div></div></div><div class='tray'><p class='say' role='status'>${s.battle_say(g, u)}</p><div class='fan' data-unit='${s.unit}' data-turn='${g.turn}'>$cards</div><div class='foot'>${s.battle_foot(g, u)}</div>$count</div></div>"
 }
 
 // ---- After the battle ----
@@ -302,5 +302,5 @@ pub fn Game.html(mut s: Game) -> str {
     if g.over == garbagetron.GOING { return s.battle_html(g) }
     let ours = if s.hm { "hit" } else { "" }
     let theirs = if s.hf { "hit" } else { "" }
-    "<div class='arena'><div class='wrap sides'><svg class='$ours' viewBox='-24 0 250 128' aria-hidden='true'>$SHIP</svg><div class='$theirs'>${foe_art(Foe { faction: g.fi, boss: g.foe.boss, hard: g.foe.hard })}</div></div></div><div class='wrap'>${s.over_html(g)}</div>"
+    "<div class='arena'><div class='wrap sides'><div class='$ours'>${ship_art("ours")}</div><div class='$theirs'>${foe_art(Foe { faction: g.fi, boss: g.foe.boss, hard: g.foe.hard }, "foe")}</div></div></div><div class='wrap'>${s.over_html(g)}</div>"
 }

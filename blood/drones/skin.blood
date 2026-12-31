@@ -1,8 +1,8 @@
 namespace garbagetron.drones
 
-/// The affinities' colours: none, fire, air, water, earth.
-const MARKS: [u32; 5] = [0x8a8390, 0xd9562f, 0xe3b22c, 0x3f86c4, 0x5f9c4e]
-/// Painted dots in one unit of length.
+/// Each machine's own colour: the affinities', the factions', your ship's and the two sets'.
+const MARKS: [u32; 11] = [0x8a8390, 0xd9562f, 0xe3b22c, 0x3f86c4, 0x5f9c4e, 0xd9562f, 0x5f9c4e, 0xe3b22c, 0x5fae8e, 0xc4912f, 0xa5803a]
+/// Painted dots in one unit of length, on anything that moves.
 const FINE: f32 = 40.0
 /// The most light any face gets. Colours are stored this much brighter.
 const FULL: f32 = 1.16
@@ -22,14 +22,14 @@ pub struct Skin {
     done: u64 = 0
 }
 
-fn count(long: f32) -> u64 { std.f32.clamp(std.f32.ceil(long * FINE), 1.0, 400.0).to_u64() }
+fn count(long: f32, fine: f32) -> u64 { std.f32.clamp(std.f32.ceil(long * fine), 1.0, 1000.0).to_u64() }
 
-pub fn Skin.new(m: Model, kind: u32) -> Skin {
-    let s = Skin { finish: finish(kind), mark: MARKS[(kind % KINDS).to_u64()] }
+pub fn Skin.new(m: Model, kind: u32, fine: f32) -> Skin {
+    let s = Skin { finish: finish(kind), mark: MARKS[(kind & 15).to_u64() % 11] }
     for face in m.faces {
         let plain = match face.paint { .Lamp | .Core | .Shadow | .Blur => true, _ => false }
-        let wide: u64 = if plain { 1 } else { count(face.b.sub(face.a).length()) }
-        let tall: u64 = if plain { 1 } else { count(face.c.sub(face.a).length()) }
+        let wide: u64 = if plain { 1 } else { count(face.b.sub(face.a).length(), fine) }
+        let tall: u64 = if plain { 1 } else { count(face.c.sub(face.a).length(), fine) }
         s.patches.push(Patch { start: s.dots.len(), wide, tall })
         let c = solid_rgb(rgb(s.finish.base(face.paint, s.mark)))
         for _ in 0..wide * tall { s.dots.push(c) }

@@ -11,6 +11,9 @@ Original design notes: `docs/design-notes.md`. Treat them as the source of inten
 - `npm run test:page`: plays the built page by touch at phone size (Node, Playwright and Chromium)
 - `npm run sim -- 3000`: how far whole runs get with different spending plans. Add settings such as `drone=6 hand=4`, `nofuse`,
   `nopolish`, `plan=5` or `seed=2`
+- `tools/scenery.sh`: paints the backgrounds and textures in `web/art/` again (needs `cwebp`). Only after changing `blood/scenery/` or
+  `blood/drones/sets.blood`
+- `node tools/icon.js`: redraws the launcher icon from the ship's model
 - `android/build-apk.sh`: signed APK in `dist/` on Ubuntu/Debian, no Google downloads
 - `cd android && ./gradlew assembleRelease`: same app through the normal Android toolchain
 
@@ -35,19 +38,23 @@ The game is written in [Blood](https://github.com/anomalyco/blood), a pre-alpha 
     circle, bench or core. `h.alt`, `stg`, `plug` and `cor` are packs placed in a spot. Nothing burns until its button is pressed.
   - `hangar.blood` and `battle.blood`: write each screen as HTML, in full after each move. `art.blood` has the drawings.
 - `blood/web/`: the module's entry points. The page sends an event in JSON and gets back the next screen and the save.
-- `blood/drones/`: the drones in 3D, as a second WebAssembly module that knows nothing about the game.
-  - `shapes.blood` has the five models, built from the pieces in `model.blood`. Solids are built in order, which is also the order
+- `blood/drones/`: the drones and ships in 3D, as a second WebAssembly module that knows nothing about the game.
+  - `shapes.blood` has the five drones and `ships.blood` the factions' ships and yours. `FLAGSHIP` and `POLISHED` are added to a
+    ship's number. `sets.blood` has the hangar and the scrapyard, which aren't in the module. All are built from the pieces in `model.blood`. A drone's solids are built in order, which is also the order
     the workbench fills them in. `finish.blood` has each one's palette and wear.
   - `skin.blood` paints every face once, a few at a time. `view.blood` is a software renderer: it only needs the painted dots.
   - `aura.glsl` is the shader for the aura and thrust. It gets the picture, its depth, a blurred outline and where the jets are.
+- `blood/scenery/`: a native program that paints the pictures that never change: both sets, and tiles of steel, wear and card.
 - `blood/sim/`: the balance simulator, a native program.
 - `web/page.js`: connects the page to the game. A browser can't start WebAssembly, touch the page or keep a save without some. It knows no
   rules and draws no screens: it passes on taps and keys, moves what is being dragged, animates cards and stores the save.
   The page is never redrawn during a drag, because removing the touched element ends the touch.
-- `web/drones.js`: draws a drone on every `<canvas data-drone>` a screen contains, 30 times a second. It keeps the canvases between
+- `web/drones.js`: draws a drone or ship on every `<canvas data-drone>` a screen contains, 30 times a second, or once if
+  its spot starts with `icon`. It keeps the canvases between
   screens, and lowers their resolution if the device can't keep up.
 - `web/game.js`, `web/models.js`: built from `blood/`. Don't edit them.
-- `web/style.css`, `web/fonts/`: look and bundled fonts.
+- `web/style.css`, `web/fonts/`, `web/art/`: look, bundled fonts and painted pictures. Layout comes first in the style sheet, and what
+  things are made of is in the section "worn metal, tins and card".
 - `android/`: a WebView wrapper that ships `web/` as its assets.
 
 ## Rules
@@ -167,6 +174,11 @@ bonus, the opponents and how they scale, all names and art.
   propulsion and auras were approved. Which structure goes with which element was Claude's choice.
 - Tried but not in the game: two more structures (a flying crane and one made of odd parts), and three sets of ornament (yard
   stencils, keepsakes and alchemist's fittings) that fit any drone.
+- Everything else has the same worn look, at the designer's request: "redo enemies" and "the whole ui". The materials are Claude's
+  choice: painted steel for surfaces, tins for packs, job tickets for cards, enamel signs, and a screen for the ship's words.
+  Paint wears at the edges and never under words.
+- The three factions fly ships built from their one element, with flagships and polished versions. Yours is patched together
+  from parts of everything. Their designs are Claude's and wait for the designer's view.
 - Marks, fusions and discoveries stay hidden until the first boss is beaten.
 - Mock-ups are in the Claude design "Garbagetron layout options". Its battle screen, where you drag cards to play them or
   onto each other to fuse, was built in v0.10.
@@ -194,7 +206,8 @@ bonus, the opponents and how they scale, all names and art.
 - The build turns WebAssembly's SIMD instructions off, because older Android web views can't run them.
 - If the module crashes, the page goes back to the last save.
 - The drones' module has its own `Point` and `Place` instead of Blood's `math` package, which isn't part of the install.
-- The ships and opponents are still flat drawings beside the 3D drones.
+- The page puts packs, power cells and words exactly over the painted circle and workbench. If either moves in `sets.blood`, move it in
+  `style.css` too. A test checks their middles.
 - The JavaScript rules and screens are in Git up to `cc0f424`. The Blood version was compared with them screen by screen before they went.
 - Raise `RULES` in `blood/rules/data.blood` whenever a rule changes. Runs begun under an older number then offer a fresh start.
 - Saves are in localStorage under `packlab6`. New fields in `Game` need a default, so that older saves still open. `resume` in

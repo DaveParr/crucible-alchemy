@@ -1,0 +1,247 @@
+namespace garbagetron.drones
+
+/// Added to a kind for a boss's flagship.
+pub const FLAGSHIP: u32 = 16
+/// Added to a kind for a polished opponent: the same machine, fresh from the yard.
+pub const POLISHED: u32 = 32
+
+/// Fire: a foundry with a rank of organ pipes. It stokes the mouth in front until it is ready to fire.
+fn Model.choir(mut m: Model) {
+    m.sheet(1.7, -2.9, 0.95, .Shadow, 0)
+    // Firebox
+    m.solid(
+        [
+            Ring { y: -1.15, x: 0.8, z: 0.75 }, Ring { y: -0.75, x: 1.4, z: 1.15 }, Ring { y: 0.35, x: 1.4, z: 1.15 }, Ring { y: 0.6, x: 1.15, z: 0.9 },
+        ],
+        8, ORIGIN_PLACE, .Hull,
+    )
+    m.block(1.5, 0.09, 1.0, put(0.0, 0.62, -0.1), .Iron)
+    m.hoop(1.5, 1.3, 0.14, put(0.0, -0.78, 0.0), .Steel, BODY, 8)
+    // The mouth, with a hood over it and a slag lip
+    m.hoop(0.86, 0.58, 0.42, ahead(0.0, -0.16, 0.98), .Iron, BODY, 14)
+    m.cone(0.6, 0.6, 0.04, ahead(0.0, -0.16, 1.12), .Core, BODY, 14)
+    for k in 0..3 { m.strut(at(k.to_f32() * 0.36 - 0.36, -0.66, 1.34), at(k.to_f32() * 0.36 - 0.36, 0.34, 1.34), 0.05, .Steel) }
+    m.wedge(0.78, 0.34, 0.16, 0.6, 0.2, -0.1, put(0.0, 0.56, 1.22, 0.2), .Second)
+    m.wedge(0.3, 0.3, 0.12, 0.42, 0.36, 0.0, put(0.0, -1.0, 1.36), .Second)
+    // The pipes: tallest in the middle and at each end, like an organ
+    let tall = [1.75f32, 1.3, 1.6, 2.2, 1.6, 1.3, 1.75]
+    for k in 0..7 {
+        let x = k.to_f32() * 0.42 - 1.26
+        let z = -0.52 + x * x * 0.2
+        let r: f32 = if k % 3 == 0 { 0.21 } else { 0.165 }
+        m.cone(r * 0.7, r, 0.3, put(x, 0.66, z), .Iron, BODY, 10)
+        m.cone(r, r, tall[k], put(x, 0.94, z), if k % 3 == 0 { .Mark } else { .Steel }, BODY, 10)
+        m.block(r * 0.62, 0.06, 0.05, put(x, 1.16, z + r * 0.94), .Iron)
+        m.hoop(r * 1.28, r * 0.8, 0.14, put(x, 0.9 + tall[k], z), .Iron, BODY, 10)
+        m.cone(r * 0.82, r * 0.82, 0.03, put(x, 0.99 + tall[k], z), .Core, BODY, 10)
+    }
+    // Rails that hold the rank together, bent round it
+    for k in 0..2 {
+        let y = 1.42 + k.to_f32() * 0.55
+        for i in 0..2 { m.strut(at(side(i) * 1.42, y, 0.14), at(0.0, y, -0.24), 0.05, .Brass) }
+    }
+    // Pressure bottles and pipework either side
+    for i in 0..2 {
+        let s = side(i)
+        m.drum(0.3, 1.2, put(s * 1.72, -0.62, 0.15), .Second, BODY, 10)
+        m.ball(0.29, 0.18, 0.29, put(s * 1.72, 0.58, 0.15), .Steel, BODY, 10)
+        m.hoop(0.34, 0.28, 0.09, put(s * 1.72, -0.34, 0.15), .Brass, BODY, 10)
+        m.hoop(0.34, 0.28, 0.09, put(s * 1.72, 0.2, 0.15), .Brass, BODY, 10)
+        m.strut(at(s * 1.3, -0.3, 0.1), at(s * 1.72, -0.3, 0.15), 0.12, .Iron)
+        m.cable(at(s * 1.72, 0.74, 0.15), at(s * 1.26, 0.9, -0.3), -0.2, 0.05, .Brass)
+        // Chains with clinker hooks
+        let line = m.joint(at(s * 1.05, -0.95, 0.75), .Swing, 1.2 + i.to_f32() * 0.2, 0.12)
+        for n in 0..4 { m.block(if n % 2 == 0 { 0.06 } else { 0.025 }, 0.08, if n % 2 == 0 { 0.025 } else { 0.06 }, put(0.0, -0.1 - n.to_f32() * 0.14, 0.0), .Steel, line) }
+        m.wedge(0.08, 0.08, 0.22, 0.13, 0.13, 0.0, put(0.0, -0.78, 0.0), .Iron, line)
+        m.nozzle(at(s * 0.8, -0.95, -0.15), at(s * 0.12, -1.0, 0.0), 0.42, 0.6, 1.1, .Second)
+    }
+    // One lamp only: two would make a face of it
+    m.lamp(at(-1.0, 0.36, 1.12), at(-0.3, -0.2, 1.0), 0.14)
+    m.nozzle(at(0.0, -0.7, -0.95), at(0.0, -0.75, -1.0), 0.5, 0.65, 1.2, .Second)
+}
+
+/// Earth: a stack of basalt columns that hides behind three slabs of quarried armour.
+fn Model.synod(mut m: Model) {
+    m.sheet(2.0, -2.05, 0.9, .Shadow, 0)
+    m.solid([Ring { y: -0.95, x: 1.0, z: 0.9 }, Ring { y: -0.7, x: 1.45, z: 1.25 }, Ring { y: -0.4, x: 1.45, z: 1.25 }], 6, ORIGIN_PLACE, .Iron)
+    // Columns, packed as they grow
+    let high = [1.0f32, 1.75, 0.8, 1.35, 2.25, 1.55, 0.7, 1.9, 1.2, 0.95]
+    let n: u64 = 0
+    for row in 0..3 {
+        for k in 0..3 + row % 2 {
+            let x = (k.to_f32() - (2 + row % 2).to_f32() * 0.5) * 0.74
+            let z = 0.66 - row.to_f32() * 0.64
+            m.solid([Ring { y: -0.45, x: 0.36, z: 0.36 }, Ring { y: high[n] - 0.06, x: 0.35, z: 0.35 }, Ring { y: high[n], x: 0.3, z: 0.3 }], 6, put(x, 0.0, z), if n % 4 == 2 { .Pale } else { .Hull })
+            n += 1
+        }
+    }
+    // Clamps round the stack, and a beacon on the tallest
+    m.hoop(1.52, 1.38, 0.16, put(0.0, -0.12, 0.0), .Brass, BODY, 6)
+    m.strut(at(0.0, 2.2, 0.0), at(0.0, 2.6, 0.0), 0.05, .Iron)
+    m.cone(0.13, 0.13, 0.16, put(0.0, 2.6, 0.0), .Core, BODY, 8)
+    m.hoop(0.17, 0.12, 0.05, put(0.0, 2.76, 0.0), .Iron, BODY, 8)
+    // Three slabs, each on two rams
+    for k in 0..3 {
+        let turn = Place.from_rotation_y((k.to_f32() - 1.0) * 1.25)
+        let slab = turn.mul(put(0.0, 0.3, 1.86, -0.1))
+        m.solid([Ring { y: -1.1, x: 0.72, z: 0.1 }, Ring { y: -0.7, x: 0.98, z: 0.17 }, Ring { y: 0.75, x: 0.98, z: 0.17 }, Ring { y: 1.05, x: 0.7, z: 0.1 }], 4, slab, .Second)
+        m.block(0.7, 0.09, 0.05, slab.mul(put(0.0, 0.5, 0.18)), .Mark)
+        m.block(0.5, 0.045, 0.05, slab.mul(put(0.0, -0.5, 0.18)), .Mark)
+        for i in 0..2 {
+            for j in 0..2 { m.cone(0.09, 0.07, 0.07, slab.mul(put(side(i) * 0.78, side(j) * 0.55, 0.16, 1.571)), .Steel, BODY, 6) }
+            m.strut(turn.point(at(side(i) * 0.4, -0.55, 1.0)), turn.point(at(side(i) * 0.5, 0.0, 1.75)), 0.1, .Steel)
+            m.strut(turn.point(at(side(i) * 0.4, -0.55, 1.0)), turn.point(at(side(i) * 0.45, -0.28, 1.4)), 0.15, .Iron)
+        }
+        m.cable(turn.point(at(0.0, -0.5, 1.2)), turn.point(at(0.0, 0.1, 1.7)), 0.18, 0.05, .Rubber)
+    }
+    // It stands on stones that push against the ground
+    for k in 0..3 {
+        let t = k.to_f32() * 2.094 + 3.1416
+        m.strut(at(0.8 * t.sin(), -0.75, 0.8 * t.cos()), at(1.1 * t.sin(), -1.0, 1.1 * t.cos()), 0.2, .Iron)
+        m.lodestone(1.1 * t.sin(), -1.2, 1.1 * t.cos())
+    }
+    // Rubble caught in the pull
+    let pull = m.joint(at(0.0, -0.7, 0.0), .Spin, 0.25, 0.0)
+    for k in 0..7 {
+        let t = k.to_f32() * 0.898
+        let r = 0.09 + (k * 5 % 4).to_f32() * 0.04
+        m.ball(r, r * 0.8, r * 1.1, put(2.35 * t.sin(), (k * 3 % 5).to_f32() * 0.16 - 0.4, 2.35 * t.cos(), 0.4, t), .Pale, pull, 5)
+    }
+}
+
+/// Air: a barge under a long gas bag, trailing lances that make a hull leak.
+fn Model.court(mut m: Model) {
+    m.sheet(1.9, -2.6, 0.5, .Shadow, 0)
+    let up = put(0.0, 1.35, 0.0, 0.0, 0.0, -1.571)
+    m.bag(
+        [
+            Ring { y: -2.25, x: 0.0, z: 0.0 }, Ring { y: -2.1, x: 0.4, z: 0.42 }, Ring { y: -1.6, x: 0.78, z: 0.84 }, Ring { y: -0.7, x: 0.95, z: 1.05 },
+            Ring { y: 0.6, x: 0.95, z: 1.05 }, Ring { y: 1.5, x: 0.76, z: 0.82 }, Ring { y: 2.1, x: 0.36, z: 0.38 }, Ring { y: 2.3, x: 0.0, z: 0.0 },
+        ],
+        up,
+    )
+    for k in 0..4 { m.hoop(if k % 3 == 0 { 0.92 } else { 1.12 }, if k % 3 == 0 { 0.84 } else { 1.03 }, 0.07, put(k.to_f32() * 0.96 - 1.44, 1.35, 0.0, 0.0, 0.0, -1.571), .Rope, BODY, 15) }
+    m.drum(0.2, 0.18, put(2.2, 1.35, 0.0, 0.0, 0.0, -1.571), .Brass, BODY, 10)
+    m.block(0.24, 0.2, 0.02, put(-0.5, 1.42, 1.09, -0.06, 0.0, 0.2), .Cloth)
+    m.block(0.17, 0.22, 0.02, put(0.9, 1.1, 1.0, 0.2, 0.0, -0.2), .Second)
+    // Gallery
+    m.solid([Ring { y: -0.75, x: 0.9, z: 0.3 }, Ring { y: -0.5, x: 1.35, z: 0.52 }, Ring { y: 0.0, x: 1.35, z: 0.52 }], 4, ORIGIN_PLACE, .Hull)
+    m.block(1.45, 0.05, 0.62, put(0.0, 0.03, 0.0), .Iron)
+    for k in 0..5 {
+        let x = k.to_f32() * 0.5 - 1.0
+        m.block(0.15, 0.13, 0.03, put(x, -0.24, 0.53), if k == 2 { .Mark } else { .Core })
+        m.block(0.19, 0.03, 0.05, put(x, -0.07, 0.55), .Iron)
+    }
+    for i in 0..2 {
+        for k in 0..4 {
+            let x = k.to_f32() * 0.9 - 1.35
+            m.strut(at(x, 0.0, side(i) * 0.58), at(x * 1.06, 0.6, side(i) * 0.8), 0.035, .Rope)
+            m.strut(at(x, 0.05, side(i) * 0.58), at(x, 0.32, side(i) * 0.58), 0.03, .Brass)
+        }
+        m.strut(at(-1.4, 0.3, side(i) * 0.58), at(1.4, 0.3, side(i) * 0.58), 0.035, .Brass)
+        m.strut(at(side(i) * 1.35, -0.3, 0.0), at(side(i) * 1.75, -0.36, 0.0), 0.07, .Iron)
+        // Condensers
+        m.drum(0.3, 0.7, ahead(side(i) * 1.8, -0.36, -0.35), .Second, BODY, 12)
+        for k in 0..3 { m.hoop(0.35, 0.29, 0.06, ahead(side(i) * 1.8, -0.36, k.to_f32() * 0.22 - 0.26), .Steel, BODY, 12) }
+        m.lamp(at(side(i) * 1.25, -0.6, 0.56), at(side(i) * 0.2, -0.4, 1.0), 0.09)
+    }
+    // Lances on hoses, each with a drip
+    for k in 0..6 {
+        let x = k.to_f32() * 0.42 - 1.05
+        let line = m.joint(at(x, -0.66, 0.1 - (k % 2).to_f32() * 0.25), .Swing, 1.0 + k.to_f32() * 0.17, 0.12)
+        let long = 0.55 + (k * 3 % 4).to_f32() * 0.17
+        m.strut(at(0.0, 0.0, 0.0), at(0.0, -long, 0.0), 0.05, .Rubber, line)
+        m.drum(0.1, 0.2, put(0.0, -long - 0.16, 0.0), .Brass, line, 8)
+        m.cone(0.012, 0.055, 0.5, put(0.0, -long - 0.64, 0.0), .Steel, line, 6)
+    }
+    // Canvas at the tail
+    for k in 0..3 {
+        let turn = put(-1.7, 1.35, 0.0, (k.to_f32() - 1.0) * 1.2)
+        m.strut(turn.point(at(0.0, 0.7, 0.0)), turn.point(at(-0.75, 1.1, 0.0)), 0.035, .Steel)
+        m.solid([Ring { y: 0.4, x: 0.5, z: 0.016, dx: 0.1 }, Ring { y: 1.12, x: 0.3, z: 0.012, dx: -0.42 }], 4, turn, if k == 1 { .Mark } else { .Paper })
+    }
+    m.strut(at(0.9, 0.05, 0.3), at(0.9, 0.05, -0.3), 0.05, .Iron)
+    m.cable(at(-1.3, 0.05, 0.5), at(0.3, 0.05, 0.6), 0.22, 0.035, .Rubber)
+}
+
+/// Your ship. Every part came off something else, and it all works.
+fn Model.ark(mut m: Model) {
+    m.sheet(1.7, -2.0, 1.2, .Shadow, 0)
+    // Hull, nose to the front
+    m.solid(
+        [
+            Ring { y: -1.9, x: 0.62, z: 0.6 }, Ring { y: -1.55, x: 0.98, z: 0.74 }, Ring { y: 0.6, x: 0.98, z: 0.74 }, Ring { y: 1.5, x: 0.68, z: 0.52, dz: 0.1 },
+            Ring { y: 1.95, x: 0.34, z: 0.28, dz: 0.16 },
+        ],
+        8, ahead(0.0, 0.0, 0.0), .Hull,
+    )
+    m.hoop(1.06, 0.9, 0.14, ahead(0.0, 0.0, 0.62), .Steel, BODY, 8)
+    // Doors and panels from other machines
+    m.block(0.06, 0.44, 0.52, put(1.0, 0.02, -0.12), .Cloth)
+    m.block(0.05, 0.06, 0.12, put(1.06, 0.08, 0.2), .Steel)
+    m.block(0.05, 0.3, 0.32, put(1.0, 0.0, -1.1), .Brass)
+    m.block(0.05, 0.36, 0.4, put(-1.0, 0.0, 0.1), .Second)
+    m.block(0.4, 0.04, 0.4, put(0.28, 0.75, -0.2, 0.0, 0.12), .Mark)
+    // Cab, a little to one side
+    m.solid([Ring { y: 0.0, x: 0.5, z: 0.56 }, Ring { y: 0.3, x: 0.48, z: 0.5 }, Ring { y: 0.62, x: 0.32, z: 0.28, dz: -0.08 }], 8, put(-0.22, 0.62, 0.62), .Glass)
+    m.hoop(0.58, 0.46, 0.1, put(-0.22, 0.62, 0.62), .Iron, BODY, 8)
+    for i in 0..2 { m.strut(at(-0.22 + side(i) * 0.3, 0.7, 1.12), at(-0.22 + side(i) * 0.18, 1.24, 0.8), 0.035, .Steel) }
+    // Cargo under canvas on the back
+    m.ball(0.62, 0.42, 0.56, put(0.0, 0.84, -1.0), .Paper, BODY, 8)
+    m.cable(at(-0.66, 0.6, -0.8), at(0.66, 0.6, -0.8), -0.72, 0.035, .Rope)
+    m.cable(at(-0.62, 0.6, -1.25), at(0.62, 0.6, -1.25), -0.66, 0.035, .Rope)
+    // Winch arm and hook
+    m.drum(0.24, 0.3, put(0.62, 0.6, 0.6), .Iron, BODY, 10)
+    m.strut(at(0.62, 0.85, 0.6), at(1.12, 1.55, 1.05), 0.08, .Mark)
+    m.strut(at(1.12, 1.55, 1.05), at(1.3, 1.4, 1.85), 0.06, .Mark)
+    let line = m.joint(at(1.3, 1.4, 1.85), .Swing, 1.1, 0.12)
+    m.strut(at(0.0, 0.0, 0.0), at(0.0, -0.85, 0.0), 0.025, .Rope, line)
+    m.wedge(0.05, 0.05, 0.24, 0.12, 0.1, 0.0, put(0.0, -1.06, 0.0), .Steel, line)
+    // Aerial with a string of flags
+    m.strut(at(-0.6, 0.6, -0.5), at(-0.75, 2.0, -0.7), 0.035, .Steel)
+    m.ball(0.08, 0.08, 0.08, put(-0.75, 2.04, -0.7), .Core, BODY, 8)
+    m.strut(at(-0.75, 1.95, -0.7), at(0.2, 0.9, -1.75), 0.016, .Rope)
+    for k in 0..4 {
+        let t = 0.16 + k.to_f32() * 0.21
+        let paint: Paint = match k { 0 => .Cloth, 1 => .Paper, 2 => .Mark, _ => .Brass }
+        m.solid([Ring { y: -0.3, x: 0.02, z: 0.01 }, Ring { y: 0.0, x: 0.12, z: 0.012 }], 4, put(-0.75 + t * 0.95, 1.95 - t * 1.05, -0.7 - t * 1.05, 0.0, 0.83), paint)
+    }
+    // Lamps, bumper and skids
+    m.lamp(at(-0.5, -0.28, 1.62), FRONT, 0.16)
+    m.lamp(at(0.46, -0.3, 1.66), FRONT, 0.11)
+    m.block(0.8, 0.09, 0.07, put(0.0, -0.6, 1.7), .Iron)
+    for i in 0..2 {
+        let s = side(i)
+        m.strut(at(s * 0.6, -0.6, 0.8), at(s * 0.9, -1.35, 0.9), 0.07, .Steel)
+        m.strut(at(s * 0.6, -0.6, -0.9), at(s * 0.9, -1.35, -1.0), 0.07, .Steel)
+        m.strut(at(s * 0.9, -1.38, -1.4), at(s * 0.9, -1.38, 1.4), 0.09, .Iron)
+        // Side tanks that don't match
+        m.drum(if i == 0 { 0.32 } else { 0.24 }, 1.3, ahead(s * 1.3, -0.4, -1.1), if i == 0 { .Second } else { .Pale }, BODY, 10)
+        m.strut(at(s * 0.9, -0.35, -0.5), at(s * 1.3, -0.4, -0.5), 0.09, .Iron)
+    }
+    // One great rocket and one small one, from different ships
+    m.nozzle(at(-0.2, 0.0, -1.8), at(0.0, -0.05, -1.0), 0.62, 0.8, 1.2, .Iron)
+    m.nozzle(at(0.62, 0.3, -1.75), at(0.05, 0.0, -1.0), 0.28, 0.55, 0.8, .Brass)
+}
+
+/// What a boss adds: a mast with a gallery and searchlights, banners out to the sides, and a second belt of armour.
+fn Model.flag(mut m: Model, top: f32, wide: f32, low: f32) {
+    m.strut(at(0.0, top - 0.6, -0.3), at(0.0, top + 0.95, -0.3), 0.07, .Iron)
+    m.hoop(0.42, 0.3, 0.1, put(0.0, top + 0.35, -0.3), .Brass, BODY, 8)
+    m.cone(0.3, 0.36, 0.3, put(0.0, top + 0.05, -0.3), .Second, BODY, 8)
+    for k in 0..4 {
+        let t = k.to_f32() * 1.571 + 0.785
+        m.lamp(at(0.36 * t.sin(), top + 0.56, 0.36 * t.cos() - 0.3), at(t.sin(), -0.3, t.cos()), 0.1)
+    }
+    m.cone(0.11, 0.02, 0.5, put(0.0, top + 0.9, -0.3), .Core, BODY, 6)
+    for i in 0..2 {
+        let s = side(i)
+        m.strut(at(s * wide * 0.45, low, -0.35), at(s * (wide + 0.45), low + 0.55, -0.35), 0.08, .Iron)
+        m.strut(at(s * wide * 0.45, low + 0.4, -0.35), at(s * (wide + 0.45), low + 0.55, -0.35), 0.05, .Steel)
+        m.ball(0.12, 0.12, 0.12, put(s * (wide + 0.45), low + 0.55, -0.35), .Brass, BODY, 8)
+        let hung = m.joint(at(s * (wide + 0.3), low + 0.5, -0.35), .Swing, 1.3 + i.to_f32() * 0.15, 0.07)
+        m.block(0.3, 0.035, 0.035, put(0.0, -0.06, 0.0), .Iron, hung)
+        m.solid([Ring { y: -1.45, x: 0.0, z: 0.012 }, Ring { y: -1.15, x: 0.26, z: 0.012 }, Ring { y: -0.08, x: 0.26, z: 0.012 }], 4, ORIGIN_PLACE, .Mark, hung)
+        m.block(0.16, 0.16, 0.02, put(0.0, -0.55, 0.0, 0.0, 0.0, 0.785), .Paper, hung)
+    }
+}

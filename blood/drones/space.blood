@@ -45,6 +45,9 @@ pub struct Place {
     pub at: Point
 }
 
+/// Where a model's own middle is.
+pub const ORIGIN_PLACE: Place = Place { right: Point { x: 1.0, y: 0.0, z: 0.0 }, up: Point { x: 0.0, y: 1.0, z: 0.0 }, ahead: Point { x: 0.0, y: 0.0, z: 1.0 }, at: Point { x: 0.0, y: 0.0, z: 0.0 } }
+
 pub fn Place.from_translation(at: Point) -> Place { Place { right: Point.new(1.0, 0.0, 0.0), up: UP, ahead: FRONT, at } }
 
 pub fn Place.from_rotation_x(a: f32) -> Place {

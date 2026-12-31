@@ -1,0 +1,262 @@
+namespace garbagetron.drones
+
+/// How far the camera stands from the front of a set. A set is drawn once, by `scenery`, and kept as a picture.
+pub const STAND: f32 = 30.0
+/// Points of the page in one unit, at the front of a set.
+pub const GRAIN: f32 = 50.0
+
+/// The point that shows up at `x`, `y` on the hangar's page while `z` in front of it.
+fn on(x: f32, y: f32, z: f32) -> Point {
+    let k = (STAND - z) / STAND / GRAIN
+    at((x - 195.0) * k, (150.0 - y) * k, z)
+}
+
+/// Places a solid facing the front, by where it shows up.
+fn face(x: f32, y: f32, z: f32) -> Place { Place.from_translation(on(x, y, z)) }
+
+/// Places a drum or cone facing the front.
+fn dial(x: f32, y: f32, z: f32) -> Place { face(x, y, z).mul(put(0.0, 0.0, 0.0, 1.5708)) }
+
+/// A flat bar from one point to another, both the same distance away.
+fn Model.bar(mut m: Model, a: Point, b: Point, wide: f32, deep: f32, paint: Paint) {
+    let d = b.sub(a)
+    m.block(d.length() * 0.5, wide, deep, Place.from_translation(a.lerp(b, 0.5)).mul(Place.from_rotation_z(d.y.atan2(d.x))), paint)
+}
+
+/// The hangar: a gallery with the alchemy circle and the workbench on it, and the landing pad in front.
+pub fn hangar() -> Model {
+    let m = Model {}
+    let back: f32 = -15.5
+    let deck: f32 = -1.64
+    let floor: f32 = -4.13
+    // Wall
+    for i in 0..13 {
+        for j in 0..6 {
+            let x = i.to_f32() * 3.4 - 20.4
+            let y = deck + 1.7 + j.to_f32() * 3.4
+            let odd = hash(i.to_i32(), j.to_i32(), 3)
+            m.block(1.68, 1.68, 0.1, put(x, y, back + odd * 0.12), if odd > 0.74 { .Second } else { .Hull })
+            if odd < 0.16 { m.vent(x, y - 0.3, back + 0.3, 1.0, 0.7, 0.0) }
+            if odd > 0.9 { m.block(0.7, 0.5, 0.05, put(x + 0.2, y, back + 0.3, 0.0, 0.0, 0.05), .Steel) }
+        }
+        if i % 3 == 0 {
+            let x = i.to_f32() * 3.4 - 22.1
+            m.block(0.3, 11.0, 0.3, put(x, deck + 10.0, back + 0.5), .Iron)
+            for j in 0..7 { m.block(0.42, 0.12, 0.36, put(x, deck + 1.0 + j.to_f32() * 2.9, back + 0.5), .Steel) }
+        }
+    }
+    for k in 0..3 { m.strut(at(-21.0, 4.7 + k.to_f32() * 0.62, back + 0.9), at(21.0, 4.7 + k.to_f32() * 0.62, back + 0.9), 0.2 - k.to_f32() * 0.04, if k == 1 { .Brass } else { .Steel }) }
+    for k in 0..9 { m.hoop(0.32, 0.18, 0.2, put(k.to_f32() * 5.0 - 19.6, 4.7, back + 0.9, 0.0, 0.0, 1.571), .Iron, BODY, 8) }
+    // Two strip lamps, and the hoist
+    for i in 0..2 {
+        let x = side(i) * 11.4
+        m.block(1.7, 0.16, 0.2, put(x, 7.2, back + 1.4), .Iron)
+        m.block(1.5, 0.07, 0.05, put(x, 7.05, back + 1.6), .Lamp)
+    }
+    m.block(21.0, 0.32, 0.4, put(0.0, 9.4, -6.0), .Mark)
+    m.block(0.8, 0.5, 0.6, put(0.3, 8.9, -5.8), .Iron)
+    m.strut(at(0.24, 8.6, -5.8), at(0.24, 2.6, -5.8), 0.05, .Steel)
+    m.strut(at(0.42, 8.6, -5.8), at(0.42, 2.6, -5.8), 0.05, .Steel)
+    m.block(0.3, 0.38, 0.16, put(0.33, 2.3, -5.8), .Mark)
+    m.hoop(0.28, 0.16, 0.12, ahead(0.33, 1.72, -5.86), .Iron, BODY, 10)
+
+    // Gallery
+    for i in 0..11 {
+        for k in 0..5 { m.block(1.98, 0.22, 1.6, put(i.to_f32() * 4.0 - 20.0, deck - 0.22, -1.6 - k.to_f32() * 3.2), if hash(i.to_i32(), k.to_i32(), 9) > 0.8 { .Second } else { .Steel }) }
+    }
+    m.block(22.0, 0.24, 0.12, put(0.0, deck - 0.26, 0.1), .Iron)
+    for i in 0..44 { m.solid([Ring { y: -0.1, x: 0.25, z: 0.02, dx: -0.1 }, Ring { y: 0.1, x: 0.25, z: 0.02, dx: 0.1 }], 4, put(i.to_f32() - 21.5, deck - 0.26, 0.23), .Mark) }
+    // What is under it
+    for i in 0..12 {
+        let x = i.to_f32() * 3.6 - 19.8
+        m.block(1.76, 1.3, 0.1, put(x, -3.0, -4.0), if i % 4 == 1 { .Second } else { .Iron })
+        m.block(0.16, 1.3, 0.16, put(x + 1.8, -3.0, -0.4), .Iron)
+        m.strut(at(x + 1.8, -2.9, -0.4), at(x + 0.9, -2.05, -0.4), 0.08, .Steel)
+    }
+    m.vent(-4.4, -3.0, -3.8, 1.2, 0.7, 0.0)
+    m.drum(0.6, 1.5, put(-6.6, floor, -2.4), .Cloth, BODY, 12)
+    m.drum(0.6, 1.5, put(-8.0, floor, -2.0), .Second, BODY, 12)
+    m.block(0.9, 0.7, 0.7, put(6.6, floor + 0.7, -2.2, 0.0, 0.2), .Pale)
+    m.block(0.7, 0.5, 0.6, put(8.5, floor + 0.5, -1.8, 0.0, -0.3), .Second)
+    // Floor
+    for i in 0..13 { for k in 0..8 { m.block(1.47, 0.1, 1.47, put(i.to_f32() * 3.0 - 18.0, floor - 0.1 - hash(i.to_i32(), k.to_i32(), 5) * 0.03, k.to_f32() * 3.0 - 3.0), if hash(k.to_i32(), i.to_i32(), 7) > 0.82 { .Second } else { .Hull }) } }
+
+    // Landing pad
+    let pad: f32 = 6.36
+    m.solid([Ring { y: 0.0, x: 2.5, z: 2.5 }, Ring { y: 0.12, x: 2.5, z: 2.5 }, Ring { y: 0.3, x: 2.3, z: 2.3 }], 24, put(0.0, floor, pad), .Steel)
+    m.hoop(2.28, 2.14, 0.04, put(0.0, floor + 0.29, pad), .Iron, BODY, 24)
+    m.hoop(1.5, 1.42, 0.03, put(0.0, floor + 0.29, pad), .Iron, BODY, 24)
+    for k in 0..16 {
+        let t = k.to_f32() * 0.3927
+        m.block(0.24, 0.012, 0.09, Place.from_translation(at(0.0, floor + 0.31, pad)).mul(Place.from_rotation_y(t)).mul(put(0.0, 0.0, 1.85)), .Mark)
+        if k % 2 == 0 { m.cone(0.09, 0.07, 0.08, put(2.4 * t.sin(), floor + 0.18, pad + 2.4 * t.cos()), .Lamp, BODY, 8) }
+    }
+    m.cable(at(-2.4, floor + 0.1, pad - 0.6), at(-6.5, floor + 0.05, 2.0), 0.1, 0.09, .Rubber)
+
+    m.circle()
+    m.bench()
+    m
+}
+
+/// How far back the circle and the workbench stand.
+const CIRCLE: f32 = -3.0
+const BENCH: f32 = -4.0
+
+/// One step of the circle's own drawing, which is 372 across.
+fn cast_size() -> f32 { 0.44444 * (STAND - CIRCLE) / STAND / GRAIN }
+
+/// A point of the circle's drawing, `d` in front of its face.
+fn cast(x: f32, y: f32, d: f32) -> Point { on(17.4 + x * 0.44444, 16.4 + y * 0.44444, CIRCLE).add(at(0.0, 0.0, d)) }
+
+/// Places a round part on the circle.
+fn dish(x: f32, y: f32, d: f32) -> Place { Place.from_translation(cast(x, y, d)).mul(put(0.0, 0.0, 0.0, 1.5708)) }
+
+/// One step of the workbench's own drawing, which is 340 by 450.
+fn bench_size() -> f32 { 0.42 * (STAND - BENCH) / STAND / GRAIN }
+
+/// Places a box on the workbench by its middle, with its front `d` before the bench's.
+fn boxed(x: f32, y: f32, d: f32, deep: f32) -> Place { Place.from_translation(on(241.0 + x * 0.42, 14.0 + y * 0.42, BENCH).add(at(0.0, 0.0, d - deep))) }
+
+/// The alchemy circle: a cast plate with inlaid lines, on a stand. Its middle and four sockets are where the page puts packs.
+fn Model.circle(mut m: Model) {
+    let z = CIRCLE
+    let u = cast_size()
+    let mid = cast(186.0, 186.0, 0.0)
+    // Stand and feed pipes
+    for i in 0..2 {
+        let s = side(i)
+        m.strut(at(mid.x + s * 1.2, -1.64, z - 0.4), at(mid.x + s * 0.9, mid.y - 0.6, z - 0.4), 0.13, .Iron)
+        m.strut(at(mid.x + s * 1.2, -1.6, z - 1.5), at(mid.x + s * 0.7, mid.y + 0.4, z - 0.5), 0.09, .Iron)
+        m.block(0.3, 0.08, 0.7, put(mid.x + s * 1.2, -1.6, z - 0.7), .Steel)
+        m.cable(at(mid.x + s * 1.5, mid.y + 1.0, z - 0.3), at(mid.x + s * 2.3, 9.0, z - 2.0), 0.3, 0.09, if i == 0 { .Brass } else { .Rubber })
+    }
+    m.drum(196.0 * u, 0.3, dish(186.0, 186.0, -0.4), .Iron, BODY, 28)
+    m.cone(186.0 * u, 186.0 * u, 0.06, dish(186.0, 186.0, -0.1), .Pale, BODY, 28)
+    m.hoop(188.0 * u, 173.0 * u, 0.12, dish(186.0, 186.0, -0.08), .Brass, BODY, 32)
+    m.hoop(168.0 * u, 163.0 * u, 0.06, dish(186.0, 186.0, -0.04), .Brass, BODY, 32)
+    let ring = [(69.0f32, 69.0f32), (303.0, 69.0), (303.0, 303.0), (69.0, 303.0)]
+    let up = [(186.0f32, 20.0f32), (330.0, 269.0), (42.0, 269.0)]
+    let down = [(186.0f32, 352.0f32), (42.0, 103.0), (330.0, 103.0)]
+    for k in 0..4 { m.bar(cast(ring[k].0, ring[k].1, 0.0), cast(ring[(k + 1) % 4].0, ring[(k + 1) % 4].1, 0.0), 3.6 * u, 0.05, .Brass) }
+    for k in 0..3 {
+        m.bar(cast(up[k].0, up[k].1, 0.02), cast(up[(k + 1) % 3].0, up[(k + 1) % 3].1, 0.02), 2.6 * u, 0.04, .Brass)
+        m.bar(cast(down[k].0, down[k].1, 0.01), cast(down[(k + 1) % 3].0, down[(k + 1) % 3].1, 0.01), 2.6 * u, 0.04, .Brass)
+    }
+    // Sockets for the four elements, and the crucible in the middle
+    for k in 0..4 {
+        m.hoop(40.0 * u, 29.0 * u, 0.14, dish(ring[k].0, ring[k].1, 0.0), .Iron, BODY, 16)
+        m.cone(31.0 * u, 31.0 * u, 0.02, dish(ring[k].0, ring[k].1, 0.06), .Rubber, BODY, 16)
+    }
+    m.hoop(86.0 * u, 73.0 * u, 0.2, dish(186.0, 186.0, -0.05), .Iron, BODY, 24)
+    m.hoop(79.0 * u, 74.0 * u, 0.24, dish(186.0, 186.0, -0.05), .Brass, BODY, 24)
+    m.cone(75.0 * u, 75.0 * u, 0.02, dish(186.0, 186.0, 0.03), .Rubber, BODY, 24)
+    for k in 0..16 {
+        let t = k.to_f32() * 0.3927 + 0.196
+        m.cone(4.5 * u, 3.6 * u, 0.05, dish(186.0 + 180.0 * t.sin(), 186.0 - 180.0 * t.cos(), 0.03), .Steel, BODY, 6)
+    }
+}
+
+/// The workbench. Its window, plate and socket are where the page puts power cells, words and a pack.
+fn Model.bench(mut m: Model) {
+    let z = BENCH
+    let u = bench_size()
+    let mid = on(312.4, 14.0, z)
+    m.block(138.0 * u, 74.0 * u, 0.8, boxed(170.0, 330.0, 0.0, 0.8), .Second)
+    m.block(154.0 * u, 15.0 * u, 1.0, boxed(170.0, 238.0, 0.16, 1.0), .Pale)
+    m.block(155.0 * u, 5.0 * u, 1.0, boxed(170.0, 254.0, 0.12, 1.0), .Iron)
+    for i in 0..2 {
+        m.block(13.0 * u, 60.0 * u, 0.14, boxed(170.0 + side(i) * 125.0, 440.0, 0.0, 0.14), .Iron)
+        m.block(5.0 * u, 70.0 * u, 0.03, boxed(170.0 + side(i) * 134.0, 330.0, 0.05, 0.03), .Iron)
+    }
+    // Window for the cells
+    m.block(76.0 * u, 43.0 * u, 0.05, boxed(115.0, 313.0, 0.06, 0.05), .Iron)
+    m.block(71.0 * u, 38.0 * u, 0.02, boxed(115.0, 313.0, 0.08, 0.02), .Rubber)
+    m.block(76.0 * u, 13.0 * u, 0.03, boxed(115.0, 378.0, 0.05, 0.03), .Iron)
+    // Socket
+    m.block(52.0 * u, 60.0 * u, 0.06, boxed(244.0, 332.0, 0.08, 0.06), .Steel)
+    m.block(46.0 * u, 54.0 * u, 0.02, boxed(244.0, 332.0, 0.1, 0.02), .Rubber)
+    for i in 0..2 { m.block(5.0 * u, 13.0 * u, 0.06, boxed(244.0 + side(i) * 16.0, 328.0, 0.2, 0.06), .Brass) }
+    // Board of tools
+    m.block(140.0 * u, 88.0 * u, 0.04, boxed(170.0, 136.0, -1.2, 0.04), .Iron)
+    for k in 0..3 { m.block(140.0 * u, 3.0 * u, 0.04, boxed(170.0, 62.0 + k.to_f32() * 62.0, -1.12, 0.04), .Steel) }
+    for k in 0..5 {
+        let x: f32 = [44.0f32, 62.0, 84.0, 276.0, 296.0][k]
+        let long: f32 = [44.0f32, 56.0, 36.0, 50.0, 60.0][k]
+        m.block(3.5 * u, long * 0.5 * u, 0.04, boxed(x, 74.0 + long * 0.5, -1.0, 0.04), if k % 2 == 0 { .Cloth } else { .Steel })
+        m.block(8.0 * u, 5.0 * u, 0.05, boxed(x, 72.0 + long, -0.98, 0.05), .Steel)
+        m.cone(4.0 * u, 3.0 * u, 0.12, boxed(x, 70.0, -1.0, 0.0).mul(put(0.0, 0.0, 0.0, 1.5708)), .Brass, BODY, 6)
+    }
+    // Lamp
+    m.strut(at(mid.x, mid.y - 34.0 * u, z - 0.2), at(mid.x, 9.0, z - 0.2), 0.05, .Rubber)
+    m.solid([Ring { y: -62.0 * u, x: 54.0 * u, z: 54.0 * u }, Ring { y: -54.0 * u, x: 54.0 * u, z: 54.0 * u }, Ring { y: -30.0 * u, x: 22.0 * u, z: 22.0 * u }, Ring { y: -20.0 * u, x: 14.0 * u, z: 14.0 * u }], 14, put(mid.x, mid.y, z - 0.2), .Mark)
+    m.cone(48.0 * u, 48.0 * u, 0.02, put(mid.x, mid.y - 65.0 * u, z - 0.2), .Lamp, BODY, 14)
+    // Gas bottle, vice and a tin of rods
+    m.drum(13.0 * u, 74.0 * u, put(mid.x - 138.0 * u, mid.y - 222.0 * u, z - 0.2), .Cloth, BODY, 10)
+    m.drum(6.0 * u, 14.0 * u, put(mid.x - 138.0 * u, mid.y - 148.0 * u, z - 0.2), .Brass, BODY, 8)
+    m.block(20.0 * u, 7.0 * u, 0.14, boxed(294.0, 215.0, 0.0, 0.14), .Iron)
+    m.block(7.0 * u, 13.0 * u, 0.14, boxed(284.0, 198.0, 0.0, 0.14), .Steel)
+    m.block(7.0 * u, 13.0 * u, 0.14, boxed(306.0, 198.0, 0.0, 0.14), .Steel)
+    m.strut(at(mid.x + 136.0 * u, mid.y - 200.0 * u, z - 0.1), at(mid.x + 158.0 * u, mid.y - 200.0 * u, z - 0.1), 0.04, .Steel)
+    // Crates beside it
+    m.block(0.8, 0.7, 0.7, put(mid.x + 2.6, -0.94, z - 0.6, 0.0, 0.15), .Second)
+    m.block(0.6, 0.45, 0.6, put(mid.x + 2.5, 0.22, z - 0.6, 0.0, -0.2), .Pale)
+    m.hoop(0.7, 0.35, 0.3, put(mid.x + 4.4, -0.94, z - 0.2, 1.4), .Rubber, BODY, 16)
+}
+
+/// A number of its own for each piece of scrap.
+fn scrap(k: u64, n: i32) -> f32 { hash(k.to_i32(), n, 31) }
+
+/// Where fights happen: a scrapyard at dusk, with the wrecks of bigger things behind it.
+pub fn yard() -> Model {
+    let m = Model {}
+    let floor: f32 = -5.0
+    // Ground in long plates, half buried
+    for i in 0..20 { for k in 0..16 {
+        let h = hash(i.to_i32(), k.to_i32(), 21)
+        m.block(4.0, 0.3, 4.0, put(i.to_f32() * 8.0 - 76.0, floor - 0.3 - h * 0.25, 12.0 - k.to_f32() * 8.0, (h - 0.5) * 0.05, 0.0, (hash(k.to_i32(), i.to_i32(), 22) - 0.5) * 0.05), if h > 0.75 { .Second } else { .Hull })
+    } }
+    // Heaps, thick at the sides and low in the middle
+    for k in 0..620 {
+        let far = -14.0 - scrap(k, 1) * 60.0
+        let x = (scrap(k, 2) - 0.5) * 2.0
+        let wide = 16.0 - far * 0.75
+        let rise = std.f32.max(0.0, x.abs() - 0.12)
+        let y = floor + scrap(k, 3) * scrap(k, 3) * (1.0 + rise * 11.0)
+        let size = 0.35 + scrap(k, 4) * scrap(k, 4) * 1.7
+        let place = put(x * wide, y, far, scrap(k, 5) * 6.0, scrap(k, 6) * 6.0, scrap(k, 7) * 6.0)
+        let paint: Paint = match (scrap(k, 8) * 9.0).to_u64() { 0 => .Cloth, 1 => .Second, 2 | 3 => .Steel, 4 => .Pale, 5 => .Rubber, 6 => .Brass, _ => .Iron }
+        match (scrap(k, 9) * 5.0).to_u64() {
+            0 => m.block(size, size * 0.5, size * 0.7, place, paint)
+            1 => m.hoop(size, size * 0.7, size * 0.4, place, paint, BODY, 12)
+            2 => m.drum(size * 0.5, size * 1.6, place, paint, BODY, 10)
+            3 => m.block(size * 1.7, size * 0.1, size * 0.8, place, paint)
+            _ => m.cone(size * 0.14, size * 0.14, size * 3.4, place, paint, BODY, 6)
+        }
+    }
+    // Ribs of a great hull on the left
+    for k in 0..6 {
+        let z = -48.0 - k.to_f32() * 6.0
+        for i in 0..2 {
+            let last = at(-34.0, floor, z)
+            for n in 1..8 {
+                let t = n.to_f32() / 7.0 * 1.45
+                let p = at(-34.0 + side(i) * (13.0 * t.cos() - 13.0) , floor + 17.0 * t.sin(), z)
+                m.strut(last, p, 0.6 - n.to_f32() * 0.04, .Iron)
+                last = p
+            }
+        }
+    }
+    // Tower crane on the right, and pylons that carry a line away
+    let c = at(30.0, floor, -52.0)
+    for i in 0..4 { m.strut(at(c.x + side(i % 2) * 1.6, floor, c.z + side(i / 2) * 1.6), at(c.x + side(i % 2) * 1.0, 22.0, c.z + side(i / 2) * 1.0), 0.28, .Mark) }
+    for k in 0..8 { m.strut(at(c.x - 1.4 + k.to_f32() * 0.05, floor + k.to_f32() * 3.3, c.z + 1.5), at(c.x + 1.4 - k.to_f32() * 0.05, floor + 3.3 + k.to_f32() * 3.3, c.z + 1.4), 0.16, .Mark) }
+    m.block(16.0, 0.7, 0.8, put(c.x - 9.0, 22.6, c.z), .Mark)
+    m.block(2.2, 1.6, 1.6, put(c.x + 5.0, 21.6, c.z), .Iron)
+    m.block(1.4, 1.5, 1.3, put(c.x - 0.6, 20.2, c.z + 1.6), .Second)
+    m.strut(at(c.x - 19.0, 22.0, c.z), at(c.x - 19.0, 11.0, c.z), 0.14, .Rope)
+    m.block(1.4, 0.7, 1.4, put(c.x - 19.0, 10.6, c.z), .Iron)
+    // A dead rocket bell lying in the middle distance
+    m.nozzle(at(-15.0, floor + 2.6, -30.0), at(0.8, 0.12, 0.7), 3.4, 4.2, 0.0, .Steel)
+    m.jets = []
+    m
+}

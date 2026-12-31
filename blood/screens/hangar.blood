@@ -61,18 +61,20 @@ pub fn drone_art(aff: Option<garbagetron.Element>, spot: str, built: u64 = 10) -
         .Some(.Water) => 3
         .Some(.Earth) => 4
     }
-    "<canvas class='d' data-drone='$kind' data-spot='$spot' data-built='$built' aria-hidden='true'></canvas>"
+    machine(kind, spot, built)
 }
 
-/// What an opponent's ship looks like.
+priv fn machine(kind: u64, spot: str, built: u64) -> str { "<canvas class='d' data-drone='$kind' data-spot='$spot' data-built='$built' aria-hidden='true'></canvas>" }
+
+/// The player's ship.
+pub fn ship_art(spot: str) -> str { machine(8, spot, 10) }
+
+/// What an opponent's ship looks like. The numbers are those in drones/shapes.blood and ships.blood.
 @derive(Copy)
 pub struct Foe { faction: u64, boss: bool, hard: bool }
 
-pub fn foe_art(f: Foe) -> str {
-    let more = if f.boss { FLAGSHIP } else { "" }
-    let shine = if f.hard { POLISH } else { "" }
-    "<svg viewBox='0 -12 160 142' aria-hidden='true'>${foe_path(f.faction)}$more$shine</svg>"
-}
+/// An opponent's ship, in one of the places web/drones.js knows. In a place that starts with `icon` it stands still.
+pub fn foe_art(f: Foe, spot: str) -> str { machine(5 + f.faction + (if f.boss { 16 } else { 0 }) + (if f.hard { 32 } else { 0 }), spot, 10) }
 
 // ---- Small pieces ----
 
@@ -263,9 +265,9 @@ priv fn Game.bench_html(s: Game) -> str {
     }
     let power = if r.drones.len() >= garbagetron.MAX_DRONES { "All built" } else { "${r.fund} of $cost power" }
     let many = if cost > 10 { "many" } else { "" }
-    let wire = if plug.is_some() { "#f2c230" } else { "#241a2e" }
+    let wire = if plug.is_some() { "#e3b22c" } else { "#16130f" }
     let pack = if plug is .Some(p) { s.tile(p, Look { to: "bench", class: "small", style: "left:206px;top:289px" }) } else { "" }
-    "<div class='bench' data-drop='bench'>$BENCH_TOP<path d='M244 276V262Q244 250 230 250H186Q170 250 170 236V186' fill='none' stroke='$wire' stroke-width='7' stroke-linecap='round'/><rect class='lines' x='196' y='276' width='96' height='112' rx='10' fill='#241a2e' stroke-width='5'/><path class='lines' d='M228 318V338M260 318V338' stroke-width='8' stroke-linecap='round'/></svg>${drone_art(.None, "bench", built)}<div class='cells $many' role='img' aria-label='${r.fund} of $cost power'>$cells</div><b class='n power'>$power</b>$pack</div>"
+    "<div class='bench' data-drop='bench'>$BENCH_TOP<path d='M244 276V262Q244 250 230 250H186Q170 250 170 236V186' fill='none' stroke='$wire' stroke-width='7' stroke-linecap='round'/><rect class='lines' x='196' y='276' width='96' height='112' rx='6' fill='none' stroke-width='6'/></svg>${drone_art(.None, "bench", built)}<div class='cells $many' role='img' aria-label='${r.fund} of $cost power'>$cells</div><b class='n power'>$power</b>$pack</div>"
 }
 
 priv fn Game.drone_html(s: Game) -> str {
@@ -308,7 +310,7 @@ priv fn Game.hud_html(s: Game) -> str {
     for i in 0..per {
         let here = if i == at { "here" } else if i < at { "past" } else { "" }
         stops.push(if i == per - 1 {
-            "<svg class='boss ${if i == at { "here" } else { "" }}' viewBox='0 0 38 34' aria-hidden='true'><path d='M5 30 2 8 12 16 19 3 26 16 36 8 33 30Z'/><circle cx='13' cy='23' r='3' fill='#241a2e'/><circle cx='25' cy='23' r='3' fill='#241a2e'/></svg>"
+            "<svg class='boss ${if i == at { "here" } else { "" }}' viewBox='0 0 38 34' aria-hidden='true'><path d='M3 2H35V6H31V24L19 33 7 24V6H3Z'/><path d='M19 9 26 16 19 23 12 16Z' fill='#1d1b19'/></svg>"
         } else {
             "<i class='$here'>${if i == at { "${r.round}" } else { "" }}</i>"
         })
@@ -318,7 +320,7 @@ priv fn Game.hud_html(s: Game) -> str {
     let boss = if foe.boss { "This is the boss." } else { "The boss is in round ${act * per}." }
     let two = r.rare.is_some()
     let line = if two { "Two opponents here. Tap to choose" } else { "${foe.hp} hull, hits up to $top" }
-    "<div class='hud'><div class='top'><div class='route' role='img' aria-label='Round ${r.round}, act $act. $boss'>${std.text.join(stops, "<s></s>")}</div>${button("menu", "Menu", "")}</div><button class='scout ${if two { "pickme" } else { "" }}' data-a='scout'>${foe_art(Foe { faction: foe.fi, boss: foe.boss, hard: foe.hard })}<span><b class='n'>${foe.n}</b><br>$line</span></button></div>"
+    "<div class='hud'><div class='top'><div class='route' role='img' aria-label='Round ${r.round}, act $act. $boss'>${std.text.join(stops, "<s></s>")}</div>${button("menu", "Menu", "")}</div><button class='scout ${if two { "pickme" } else { "" }}' data-a='scout'>${foe_art(Foe { faction: foe.fi, boss: foe.boss, hard: foe.hard }, "icon-scout")}<span><b class='n'>${foe.n}</b><br>$line</span></button></div>"
 }
 
 priv fn Game.foot_html(s: Game) -> str {
@@ -446,7 +448,7 @@ priv fn foe_card(r: garbagetron.Run, hard: bool, choice: bool) -> str {
     let kind = if choice { "button" } else { "div" }
     let class = "foe ${if on { "on" } else { "" }} ${if hard { "shiny" } else { "" }}"
     let extra = if choice { "data-a='foe:${if hard { "1" } else { "0" }}' aria-pressed='$on'" } else { "" }
-    "<$kind class='$class' $extra>${foe_art(Foe { faction: foe.fi, boss: foe.boss, hard: hard })}<span><b class='n'>${foe.n}</b><br><span class='small'>${foe.hp} hull. ${f.d} Turns go ${turns(foe.m)}. ${garbagetron.bare(f.el)} affinity gives no bonus here.</span></span></$kind>"
+    "<$kind class='$class' $extra>${foe_art(Foe { faction: foe.fi, boss: foe.boss, hard: hard }, if hard { "icon-hard" } else { "icon-plain" })}<span><b class='n'>${foe.n}</b><br><span class='small'>${foe.hp} hull. ${f.d} Turns go ${turns(foe.m)}. ${garbagetron.bare(f.el)} affinity gives no bonus here.</span></span></$kind>"
 }
 
 priv fn Game.scout_panel(s: Game) -> str {

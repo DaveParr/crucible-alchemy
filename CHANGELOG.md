@@ -6,6 +6,18 @@ history was reconstructed on 2026-12-29 from that chat and the files that surviv
 **Code kept** means the linked commit holds the files for that version. **Notes only** means the code for that version was
 overwritten by later ones and could not be recovered. Its changes are in the next version whose code was kept.
 
+## 0.16.0 - 2026-12-31
+
+- The three factions have ships in 3D, in the same worn style as the drones: Cinder Choir's foundry with a rank of organ pipes,
+  Basalt Synod's stack of columns behind three slabs of armour, and Vapour Court's barge under a gas bag, trailing lances. Each has
+  its element's aura.
+- A flagship adds a mast with searchlights, and banners. A polished ship is the same machine with new paint and bright metal.
+- Your own ship is in 3D too, patched together from parts that don't match.
+- Every screen has been restyled as worn machinery. The hangar and the scrapyard behind fights are painted from 3D models. Packs are
+  tins, cards are job tickets, buttons are bolted on, and messages come up on a screen.
+- New fonts and a new launcher icon. The rules haven't changed.
+- How this is built: [decision 3](docs/adr/0003-paint-the-scenery-once.md).
+
 ## 0.15.0 - 2026-12-30
 
 - Drones are drawn in 3D, with worn paint, in the hangar, on the workbench and in fights. A drone with no affinity is a plain grey

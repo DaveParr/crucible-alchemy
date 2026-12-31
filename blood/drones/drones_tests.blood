@@ -1,7 +1,14 @@
 namespace garbagetron.drones
 
-test "every drone is sound" {
-    for kind in 0..KINDS {
+/// Every machine, and the factions' again as flagships and polished.
+fn looks() -> Vec<u32> {
+    let out: Vec<u32> = [k for k in 0..KINDS]
+    for k in 5u32..8 { out.push(k + FLAGSHIP); out.push(k + POLISHED); out.push(k + FLAGSHIP + POLISHED) }
+    out
+}
+
+test "every drone and ship is sound" {
+    for kind in looks() {
         let m = build(kind)
         assert m.solids > 10 && m.solids < 65536
         for f in m.faces {
@@ -11,11 +18,11 @@ test "every drone is sound" {
     }
 }
 
-test "every drone fits its picture whichever way it turns" {
+test "every drone and ship fits its picture whichever way it turns" {
     let out: Vec<u32> = Vec.filled(100 * 100, 0)
     let depth: Vec<f32> = Vec.filled(100 * 100, 0.0)
     let solid: Vec<u16> = Vec.filled(100 * 100, 0)
-    for kind in 0..KINDS {
+    for kind in looks() {
         let d = Drone.new(kind)
         for turn in 0..9 {
             for tilt in 0..3 {
@@ -67,7 +74,7 @@ test "each nozzle has a jet, which it hides from above" {
         let d = Drone.new(kind)
         d.draw(pose, 400, 400, mut out, mut depth, mut solid)
         d.aura(pose, 400, 400, solid, mut glow, mut jets)
-        let many: u64 = match kind { 1 => 3, 3 | 4 => 4, _ => 0 }
+        let many: u64 = match kind { 1 | 5 | 6 => 3, 3 | 4 => 4, 8 => 2, _ => 0 }
         assert jets[0] == many.to_f32()
         for i in 0..many {
             let k = 7 + i * 7
@@ -77,5 +84,23 @@ test "each nozzle has a jet, which it hides from above" {
         }
         // Drone close by in the middle, and none in the corner
         assert glow[25 * 50 + 25] & 255 > 100 && glow[0] & 255 == 0
+    }
+}
+
+test "a flagship has more to it, and a polished ship is cleaner" {
+    for kind in 5u32..8 {
+        assert build(kind + FLAGSHIP).solids > build(kind).solids && build(kind + POLISHED).solids == build(kind).solids
+        assert finish(kind).chips > 0.4 && finish(kind + POLISHED).chips == 0.0
+        assert element(kind + FLAGSHIP + POLISHED) == element(kind)
+    }
+}
+
+test "the hangar's circle and workbench are where the page puts its packs" {
+    // The middle of each, on the hangar's page
+    for m in [cast(186.0, 186.0, 0.0), boxed(170.0, 225.0, 0.0, 0.0).at] {
+        let k = STAND / (STAND - m.z) * GRAIN
+        let x = 195.0 + m.x * k
+        let y = 150.0 - m.y * k
+        assert (x - 100.07).abs() < 0.1 && (y - 99.07).abs() < 0.1 || (x - 312.4).abs() < 0.1 && (y - 108.5).abs() < 0.1
     }
 }

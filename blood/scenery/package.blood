@@ -1,0 +1,8 @@
+/// Paints the pictures that never change: the hangar and the scrapyard, from the models in `drones`, and the worn metal and
+/// paper the screens are made of. tools/scenery.sh runs it and keeps the results in web/art.
+Package {
+    name: "garbagetron.scenery"
+    entry: "garbagetron.scenery.main"
+    caps: [.Env, .Fs]
+    deps: [Dep { name: "garbagetron.drones", caps: [] }]
+}

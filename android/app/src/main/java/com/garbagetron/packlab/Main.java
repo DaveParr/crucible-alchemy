@@ -17,13 +17,13 @@ public class Main extends Activity {
   protected void onCreate(Bundle state) {
     super.onCreate(state);
     web = new WebView(this);
-    web.setBackgroundColor(0xff33263f);
+    web.setBackgroundColor(0xff34322e);
     web.getSettings().setJavaScriptEnabled(true);
     web.getSettings().setDomStorageEnabled(true); // localStorage holds the saved game
 
     // WebView ignores its own padding, so the frame around it takes the insets.
     FrameLayout frame = new FrameLayout(this);
-    frame.setBackgroundColor(0xff241a2e);
+    frame.setBackgroundColor(0xff1d1b19);
     frame.addView(web);
     // Draw edge to edge on every version, so that the insets always arrive here in full.
     frame.setSystemUiVisibility(

@@ -3,7 +3,7 @@
 #   sudo apt install default-jdk-headless aapt apksigner zipalign dalvik-exchange libandroid-23-java
 set -euo pipefail
 cd "$(dirname "$0")"
-VERSION_CODE=16 VERSION_NAME=0.12 PKG=com.garbagetron.packlab  # keep in step with app/build.gradle
+VERSION_CODE=20 VERSION_NAME=0.16 PKG=com.garbagetron.packlab  # keep in step with app/build.gradle
 JAR=/usr/lib/android-sdk/platforms/android-23/android.jar
 SRC=app/src/main OUT=build/plain
 rm -rf $OUT; mkdir -p $OUT/classes ../dist

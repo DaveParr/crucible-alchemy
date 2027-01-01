@@ -1,2 +1,2 @@
-<resources><color name="deep">#241a2e</color>
+<resources><color name="deep">#1d1b19</color>
 <style name="App" parent="@android:style/Theme.Material.NoActionBar"><item name="android:statusBarColor">@color/deep</item><item name="android:navigationBarColor">@color/deep</item><item name="android:windowBackground">@color/deep</item></style></resources>

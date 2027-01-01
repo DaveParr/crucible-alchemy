@@ -1,0 +1,138 @@
+namespace garbagetron.web
+
+/// What the page around the module supplies.
+pub extern service Host {
+    fn random() -> f64 = "garbagetron_random"
+}
+
+pub layer Page: garbagetron.Dice needs { Host } {
+    fn unit() -> f64 { Host.random() }
+}
+
+/// Something that happened on the page.
+@derive(Eq, Show, std.Json)
+pub struct Event {
+    /// What: see `Game.happen`.
+    op: str = ""
+    /// The button pressed or the setting changed.
+    name: str = ""
+    /// The pack or card it happened to.
+    id: Option<u64> = .None
+    /// Where a pack is: `pack:3`, `bay`, `shelf`, `circle`, `bench` or `core`.
+    to: str = ""
+    /// The other card.
+    on: Option<u64> = .None
+    /// Over the fight, or swiping forwards.
+    yes: bool = false
+    v: u64 = 0
+}
+
+/// What the page should do about it.
+@derive(Eq, Show, std.Json)
+pub struct Reply {
+    /// The next screen. Empty if nothing changed.
+    html: str = ""
+    /// The saved game to go with it.
+    save: str = ""
+    /// Words to show while dragging.
+    text: str = ""
+    /// Cards that the dragged one can join.
+    mates: Vec<u64> = []
+    /// Scroll back to the top.
+    top: bool = false
+    /// Whether a fight is going on, packs can be picked up, and swiping changes drone.
+    fight: bool = false
+    packs: bool = false
+    swipe: bool = false
+    /// The pack that is open.
+    open: Option<u64> = .None
+    error: str = ""
+}
+
+/// Changes the game. False if the event meant nothing just now, so the screen can stay as it is.
+priv fn happen(mut s: garbagetron.screens.Game, e: Event) -> bool needs { garbagetron.Dice } {
+    let to = garbagetron.screens.place(e.to)
+    match e.op {
+        "start" => s.hover = e.yes
+        "redraw" => {}
+        "press" => s.act(e.name)
+        "blank" => return s.blank(to, e.yes)
+        "drop" => if e.id is .Some(id) { s.drop(id, to) }
+        "swipe" => s.swipe(e.yes)
+        "peek" => return s.peek(e.id)
+        "back" => return s.back()
+        "set" => s.set(e.name, e.v)
+        // A dragged card was let go: over the fight, over another card, or over nothing
+        "throw" => {
+            s.calm()
+            let .Some(i) = e.id else { return true }
+            if e.yes { s.play_card(i) } else if e.on is .Some(b) { s.join_cards(i, b) }
+        }
+        _ => return false
+    }
+    true
+}
+
+/// Draws the screen and forgets what is only shown once.
+priv fn show(mut s: garbagetron.screens.Game) -> Reply {
+    let html = s.html()
+    let top = s.top
+    s.top = false
+    s.hm = false
+    s.hf = false
+    s.fx = ""
+    let idle = s.g.is_none()
+    Reply {
+        html
+        save: std.json.encode(s)
+        top
+        fight: s.fighting()
+        packs: idle && s.moving.is_none()
+        swipe: idle && s.h.focus == .Home && s.r.drones.len() > 1
+        open: s.sel
+    }
+}
+
+pub fn answer(mut s: garbagetron.screens.Game, e: Event) -> Reply needs { garbagetron.Dice } {
+    match e.op {
+        // Words for something being dragged. Nothing changes yet
+        "tell" => return Reply { text: s.tell(e.id ?? 0, garbagetron.screens.place(e.to)) }
+        "aim" => return Reply { text: s.aim(e.id ?? 0, e.on, e.yes) }
+        "mates" => return Reply { mates: s.mates(e.id ?? 0) }
+        // Holding a dragged pack over a place brings it into focus, without redrawing: that would end the drag
+        "hold" => {
+            s.hold(garbagetron.screens.place(e.to))
+            return Reply { text: s.tell(e.id ?? 0, garbagetron.screens.place(e.to)) }
+        }
+        _ => {}
+    }
+    if happen(mut s, e) { show(mut s) } else { Reply {} }
+}
+
+/// Opens a saved game, or a new one, and returns a handle to it.
+@export("garbagetron_open")
+pub fn open(save: [u8]) -> u64 needs { Host } {
+    provide { Page } {
+        std.hot.box_new<garbagetron.screens.Game>(garbagetron.screens.resume(std.text.from_utf8_slice(save) ?? ""))
+    }
+}
+
+/// Takes an event in JSON and writes a reply into `out`. Returns the reply's length. If that is more than
+/// `out` holds, only what fits was written.
+@export("garbagetron_event")
+pub fn event(handle: u64, request: [u8], mut out: [u8]) -> u32 needs { Host } {
+    let reply = try {
+        let e = std.json.decode_bytes<Event>(request)?
+        let .Some(s) = std.hot.try_box_take<garbagetron.screens.Game>(handle) else { return 0 }
+        let r = provide { Page } { answer(mut s, e) }
+        std.hot.box_put<garbagetron.screens.Game>(handle, move s)
+        r
+    } catch {
+        e => Reply { error: std.json.Bad.format(e) }
+    }
+    let text = std.json.encode(reply)
+    for i in 0..std.num.min(text.len(), out.len()) { out[i] = text.byte(i) }
+    text.len().to_u32()
+}
+
+pub fn main() {}

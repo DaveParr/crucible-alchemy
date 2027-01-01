@@ -1,0 +1,8 @@
+/// The drones in 3D: their models, worn paint and a small software renderer. It is a WebAssembly module of its
+/// own, built for speed, and knows nothing about the game. `aura.glsl` is the shader the page adds on top.
+Package {
+    name: "garbagetron.drones"
+    entry: "garbagetron.drones.main"
+    caps: []
+    ffi: Ffi { symbols: ["drone_*"] }
+}

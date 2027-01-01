@@ -1,0 +1,47 @@
+namespace garbagetron
+
+/// Every random choice in the rules comes from here, so a test can replay a whole run.
+pub service Dice {
+    /// A number from 0 up to, but not including, 1.
+    fn unit() -> f64;
+}
+
+/// The same numbers every time for the same seed (splitmix64).
+pub layer Dice.Seeded(seed: u64): Dice {
+    let state: std.sync.Atomic<u64> = dice_state(seed)
+    fn unit() -> f64 { splitmix(state.fetch_add(0x9e3779b97f4a7c15, .Relaxed)) }
+}
+
+/// The same number every time.
+pub layer Dice.Always(x: f64): Dice {
+    fn unit() -> f64 { x }
+}
+
+priv fn dice_state(seed: u64) -> std.sync.Atomic<u64> { std.sync.Atomic.new(seed) }
+
+@overflow(wrap)
+priv fn splitmix(state: u64) -> f64 {
+    let z = state + 0x9e3779b97f4a7c15
+    z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9
+    z = (z ^ (z >> 27)) * 0x94d049bb133111eb
+    z = z ^ (z >> 31)
+    (z >> 11).to_f64() / 9007199254740992.0
+}
+
+/// A whole number from 0 up to, but not including, n.
+pub fn below(n: u64) -> u64 needs { Dice } {
+    (Dice.unit() * n.to_f64()).floor().to_u64()
+}
+
+pub fn pick<T: std.Copy>(xs: [T]) -> T needs { Dice } {
+    xs[below(xs.len())]
+}
+
+pub fn shuffle<T>(mut xs: Vec<T>) needs { Dice } {
+    let i = xs.len()
+    while i > 1 {
+        i -= 1
+        let j = below(i + 1)
+        if i != j { xs.swap(i, j) }
+    }
+}

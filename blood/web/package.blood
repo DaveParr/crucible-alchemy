@@ -1,0 +1,15 @@
+/// The whole game as one WebAssembly module. The page sends it what the player did, in JSON, and gets
+/// the next screen back.
+Package {
+    name: "garbagetron.web"
+    entry: "garbagetron.web.main"
+    caps: []
+    deps: [
+        Dep { name: "garbagetron", caps: [] }
+        Dep { name: "garbagetron.screens", caps: [] }
+    ]
+    ffi: Ffi {
+        symbols: ["garbagetron_*"]
+        common: Link { ld_flags: ["--allow-undefined"] }
+    }
+}

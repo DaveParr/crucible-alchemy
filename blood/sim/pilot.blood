@@ -1,0 +1,273 @@
+namespace garbagetron.sim
+
+/// How good a fight looks to the player, who always makes the single play that improves this most.
+priv fn score(g: garbagetron.Fight) -> f64 {
+    if g.over == garbagetron.WIN { return 10000.0 }
+    let k = g.next_move()
+    let attack: i64 = if k.a > 0 { std.num.max(0, k.a + g.anger() - g.foe.jam) } else { 0 }
+    let hp = g.me.hp - std.num.max(0, attack - g.me.sh)
+    if hp <= 0 { return hp.to_f64() - 500.0 }
+    let cor = std.num.min(g.foe.cor * (g.foe.cor + 1) / 2, g.foe.hp)
+    let spikes = if attack > 0 { g.me.spikes.to_f64() * 0.8 } else { 0.0 }
+    let jam = if k.a > 0 { 0.0 } else { g.foe.jam.to_f64() * 0.6 }
+    0.0 - g.foe.hp.to_f64() - g.foe.sh.to_f64() * 0.5 + hp.to_f64() * 0.9 + cor.to_f64() * 0.8 + g.me.expose.to_f64() * 0.7 + spikes + jam
+}
+
+/// One thing a drone can do with an action.
+@derive(Copy)
+enum Deed {
+    Play { unit: u64, i: u64 }
+    Fuse { unit: u64, i: u64, j: u64 }
+    Reinforce { unit: u64, i: u64 }
+}
+
+priv fn perform(mut g: garbagetron.Fight, d: Deed) -> bool needs { garbagetron.Dice } {
+    match d {
+        .Play { unit, i } => g.play(unit, i)
+        .Fuse { unit, i, j } => g.improvise(unit, i, j)
+        .Reinforce { unit, i } => g.reinforce(unit, i)
+    }
+}
+
+/// Everything that could be done now.
+priv fn choices(g: garbagetron.Fight, fusing: bool) -> Vec<Deed> {
+    let out: Vec<Deed> = []
+    for unit in 0..g.units.len() {
+        if g.units[unit].plays == 0 { continue }
+        let n = g.units[unit].hand.len()
+        for i in 0..n {
+            if g.units[unit].hand[i].spare { continue }
+            out.push(.Play { unit, i })
+            if !fusing { continue }
+            if g.units[unit].hand[i].bits.len() > 0 {
+                out.push(.Reinforce { unit, i })
+                continue
+            }
+            for j in i + 1..n {
+                if garbagetron.fuses(g.units[unit].hand[i], g.units[unit].hand[j]).is_some() { out.push(.Fuse { unit, i, j }) }
+            }
+        }
+    }
+    out
+}
+
+/// Plays a fight to its end, or for 60 turns.
+priv fn fight(r: garbagetron.Run, fusing: bool) -> garbagetron.Fight needs { garbagetron.Dice } {
+    let g = r.start_fight()
+    while g.over == garbagetron.GOING && g.turn < 60 {
+        for unit in 0..g.units.len() { let _ = g.use_jig(unit) }
+        while g.over == garbagetron.GOING {
+            let best: Option<Deed> = .None
+            let top = score(g) - 0.01
+            for d in choices(g, fusing) {
+                let x = g.clone()
+                if !perform(mut x, d) { continue }
+                let extra: f64 = if x.over == garbagetron.GOING && d is .Reinforce { .. } { 12.0 } else { 0.0 }
+                let s = score(x) + extra
+                if s > top {
+                    top = s
+                    best = .Some(d)
+                }
+            }
+            let .Some(d) = best else { break }
+            if !perform(mut g, d) { break }
+        }
+        g.end_turn()
+    }
+    g
+}
+
+// ---- Spending packs ----
+
+priv fn quality(p: garbagetron.Pack, aff: Option<garbagetron.Element>) -> f64 {
+    let sum: i64 = 0
+    for c in p.cards { sum += c.v }
+    let mean = sum.to_f64() / p.cards.len().to_f64()
+    if aff == .Some(p.el) { mean * 1.5 } else { mean }
+}
+
+/// The packs on the shelf, best first.
+priv fn shelf(r: garbagetron.Run, aff: Option<garbagetron.Element>) -> Vec<garbagetron.Pack> {
+    let free: Vec<garbagetron.Pack> = [p.clone() for p in r.packs if p.at.is_none()]
+    free.sort_by { a, b => if quality(a, aff) > quality(b, aff) { .Less } else if quality(a, aff) < quality(b, aff) { .Greater } else { .Equal } }
+    free
+}
+
+/// Ids of the packs on the shelf, worst first.
+priv fn spares(r: garbagetron.Run) -> Vec<u64> {
+    let all: Vec<u64> = [p.id for p in shelf(r, .None)]
+    [all[all.len() - 1 - i] for i in 0..all.len()]
+}
+
+priv fn put(mut r: garbagetron.Run, id: u64, at: u64) { if r.find(id) is .Some(i) { r.packs[i].at = .Some(at) } }
+
+/// Loads each drone with just enough to fly, best packs first.
+priv fn load(mut r: garbagetron.Run) {
+    for p in mut r.packs { p.at = .None }
+    for d in 0..r.drones.len() {
+        let aff = r.drones[d].aff
+        let free = shelf(r, aff)
+        if garbagetron.power(free, aff) < r.o.min_cards { continue }
+        for p in free { if !r.ready(d) { put(mut r, p.id, d) } }
+    }
+}
+
+/// The most this player will gamble on a repeat burn.
+const MAX_RISK: f64 = 0.26
+
+/// Burns spare packs into the weakest loaded ones. Returns how many times that blew up.
+priv fn upgrade(mut r: garbagetron.Run) -> u64 needs { garbagetron.Dice } {
+    let lost: u64 = 0
+    for id in spares(r) {
+        let .Some(at) = r.find(id) else { continue }
+        if r.packs[at].at.is_some() { continue }
+        let el = r.packs[at].el
+        let target: Option<garbagetron.Pack> = .None
+        let low: f64 = 1000000.0
+        for p in r.packs {
+            if p.at.is_none() || r.risk_of(id, p.id) > MAX_RISK || quality(p, .None) >= low { continue }
+            low = quality(p, .None)
+            target = .Some(p.clone())
+        }
+        let .Some(t) = target else { continue }
+        // Rerolling a good pack is a bad bet, so air is only for weak ones
+        let wise = match el {
+            .Fire => t.cards.len() > 2
+            .Earth => t.max <= 9
+            .Air => low < 3.0
+            .Water => false
+        }
+        if !wise { continue }
+        if r.burn_on_pack(id, t.id) == .Lost { lost += 1 }
+        load(mut r)
+    }
+    lost
+}
+
+priv fn affinity(mut r: garbagetron.Run) {
+    for id in spares(r) { if r.drones[0].aff.is_none() { let _ = r.burn_on_drone(id, 0) } }
+}
+
+priv fn build(mut r: garbagetron.Run, most: u64) {
+    for id in spares(r) { if r.drones.len() < most { let _ = r.burn_for_drone(id) } }
+}
+
+pub const PLANS: [str; 7] = [
+    "load every pack",
+    "load the best, burn nothing",
+    "upgrade packs",
+    "affinity, then upgrades",
+    "affinity, then load all",
+    "save for a second drone",
+    "all drones, then share out",
+]
+
+/// Gets ready for a fight. Returns how many burns blew up.
+priv fn prepare(mut r: garbagetron.Run, plan: u64) -> u64 needs { garbagetron.Dice } {
+    load(mut r)
+    let lost: u64 = 0
+    match plan {
+        0 => for p in mut r.packs { p.at = .Some(0) }
+        1 => {}
+        2 => lost = upgrade(mut r)
+        3 => {
+            affinity(mut r)
+            load(mut r)
+            lost = upgrade(mut r)
+        }
+        4 => {
+            affinity(mut r)
+            for p in mut r.packs { p.at = .Some(0) }
+            return 0
+        }
+        5 => {
+            build(mut r, 2)
+            load(mut r)
+            if r.drones.len() > 1 { lost = upgrade(mut r) }
+        }
+        _ => {
+            build(mut r, garbagetron.MAX_DRONES)
+            load(mut r)
+            for id in spares(r) {
+                let least: u64 = 0
+                for d in 1..r.drones.len() { if carried(r, d) < carried(r, least) { least = d } }
+                put(mut r, id, least)
+            }
+            return 0
+        }
+    }
+    if plan > 0 { load(mut r) }
+    lost
+}
+
+priv fn carried(r: garbagetron.Run, drone: u64) -> u64 {
+    let n: u64 = 0
+    for p in r.packs { if p.at == .Some(drone) { n += 1 } }
+    n
+}
+
+/// Totals over many runs of one plan.
+pub struct Tally {
+    runs: u64 = 0
+    wins: u64 = 0
+    /// Runs that won at least 1, 8 and 12 rounds, and that beat the first boss.
+    one: u64 = 0
+    eight: u64 = 0
+    twelve: u64 = 0
+    boss: u64 = 0
+    /// Wins after the first boss.
+    more: u64 = 0
+    fights: u64 = 0
+    turns: u64 = 0
+    fused: u64 = 0
+    kept: u64 = 0
+    lost: u64 = 0
+    second: u64 = 0
+}
+
+/// How the player behaves.
+@derive(Copy)
+pub struct Habits { plan: u64 = 0, fusing: bool = true, polished: bool = true }
+
+/// Plays one run, for at most 39 rounds.
+pub fn play_run(o: garbagetron.Settings, how: Habits, mut t: Tally) needs { garbagetron.Dice } {
+    let r = garbagetron.new_run(o)
+    while r.round < 40 {
+        t.lost += prepare(mut r, how.plan)
+        r.choose_polished(how.polished)
+        assert r.can_fly()
+        let g = fight(r, how.fusing)
+        t.fights += 1
+        t.turns += g.turn
+        t.fused += g.fusions.len()
+        if g.over != garbagetron.WIN { break }
+        if r.has(.Weld) {
+            let best: Option<u64> = .None
+            let top: i64 = -1
+            for i in 0..g.fusions.len() {
+                if !g.fusions[i].solid && g.fusions[i].card.v > top {
+                    top = g.fusions[i].card.v
+                    best = .Some(i)
+                }
+            }
+            if best is .Some(i) { g.fusions[i].solid = true }
+        }
+        for f in g.fusions { if f.solid { t.kept += 1 } }
+        let _ = r.win_round(g.fusions)
+        while r.offer.len() > 0 {
+            let first = r.offer[0]
+            let _ = r.discover(first)
+        }
+    }
+    let won = r.round - 1
+    t.runs += 1
+    t.wins += won
+    if won >= 1 { t.one += 1 }
+    if won >= 8 { t.eight += 1 }
+    if won >= 12 { t.twelve += 1 }
+    if won >= o.boss {
+        t.boss += 1
+        t.more += won - o.boss
+    }
+    if r.drones.len() > 1 { t.second += 1 }
+}

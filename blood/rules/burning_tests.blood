@@ -1,0 +1,217 @@
+namespace garbagetron
+
+/// A pack of cards that all do the same.
+priv fn plain(el: Element, values: [i64]) -> Pack {
+    let p = Pack { id: 1, el, name: "x", max: 5 }
+    for v in values { p.cards.push(Card { v, fx: .Some(.Blast), mark: .Some(.Circle) }) }
+    p
+}
+
+priv fn values(p: Pack) -> Vec<i64> { [c.v for c in p.cards] }
+
+/// A new run with more packs on the shelf.
+priv fn rich(more: u64) -> Run needs { Dice } {
+    let r = new_run(Settings {})
+    for _ in 0..more { let _ = r.gain_pack(.None, .None) }
+    r
+}
+
+/// The first pack that isn't loaded.
+priv fn spare(r: Run) -> u64 {
+    for p in r.packs { if p.at.is_none() { return p.id } }
+    9999
+}
+
+test "fire burns the two lowest cards" {
+    provide { Dice.Seeded(1) } {
+        let p = plain(.Air, [0, 1, 4, 5])
+        p.combine(.Fire)
+        assert values(p) == [4, 5]
+    }
+}
+
+test "air changes the curve and keeps the range" (seed: u64) {
+    provide { Dice.Seeded(seed) } {
+        let p = plain(.Fire, [1, 2, 3])
+        p.combine(.Air)
+        assert p.dist != .Normal
+        assert p.max == 5
+        for c in p.cards { assert c.v >= 0 && c.v <= 5 }
+    }
+}
+
+test "water changes every effect and keeps values" (seed: u64) {
+    provide { Dice.Seeded(seed) } {
+        let p = plain(.Fire, [1, 2, 3])
+        p.combine(.Water)
+        assert values(p) == [1, 2, 3]
+        for c in p.cards { assert c.fx != .Some(.Blast) }
+    }
+}
+
+test "earth rolls a new maximum from 6 to 13 and scales values to fit" {
+    provide { Dice.Seeded(2) } {
+        let seen: Set<i64> = Set.new()
+        for _ in 0..300 {
+            let p = plain(.Fire, [0, 3, 5])
+            p.combine(.Earth)
+            let _ = seen.insert(p.max)
+            assert values(p) == [0, (6 * p.max + 5) / 10, p.max]
+        }
+        assert seen.len() == 8
+        for m in EARTH_MIN..=EARTH_MAX { assert seen.contains(m) }
+    }
+}
+
+test "earth helps low packs, hurts high ones, and never climbs past 13" {
+    assert earth_odds(5) == (1.0, 0.0)
+    assert earth_odds(8) == (0.625, 0.25)
+    assert earth_odds(13) == (0.0, 0.875)
+    provide { Dice.Seeded(3) } {
+        let p = plain(.Fire, [1, 3, 5])
+        for _ in 0..200 {
+            p.combine(.Earth)
+            assert p.max <= 13
+            for c in p.cards { assert c.v <= 13 }
+        }
+    }
+}
+
+test "fire is refused where it would also thin a pack the run needs" {
+    provide { Dice.Seeded(4) } {
+        let r = new_run(Settings {})
+        r.packs[0].el = .Fire
+        assert r.can_burn(0, .None, .None)
+        assert !r.can_burn(0, .Some(1), .None)
+    }
+}
+
+test "a drone needs 10 cards, and matching cards count double" {
+    provide { Dice.Seeded(5) } {
+        let r = new_run(Settings {})
+        for p in mut r.packs {
+            p.el = .Fire
+            p.at = .None
+        }
+        r.packs[0].at = .Some(0)
+        assert !r.can_fly()
+        r.drones[0].aff = .Some(.Fire)
+        assert r.can_fly()
+        let _ = take_at(mut r.packs[0].cards, 0)
+        assert !r.can_fly()
+        assert power(r.packs, .Some(.Air)) == 14
+    }
+}
+
+test "changing affinity is refused if it would ground the run" {
+    provide { Dice.Seeded(6) } {
+        let r = new_run(Settings {})
+        r.packs.truncate(2)
+        r.packs[0].el = .Fire
+        r.packs[1].el = .Air
+        r.drones[0] = Drone { aff: .Some(.Fire), burned: [.Air, .Air] }
+        assert r.can_burn(1, .None, .None)
+        assert !r.burn_on_drone(1, 0)
+    }
+}
+
+test "affinity is the most burned element, or the last if all differ" {
+    assert affinity_from([.Fire, .Air, .Fire]) == .Some(.Fire)
+    assert affinity_from([.Fire, .Air, .Water]) == .Some(.Water)
+}
+
+test "affinity takes 3 packs and can be changed by burning 3 more" {
+    provide { Dice.Seeded(7) } {
+        let r = rich(6)
+        let after: Vec<Option<Element>> = []
+        for el in [Element.Fire, .Fire, .Fire, .Air, .Air, .Air] {
+            let id = spare(r)
+            let at = r.find(id) ?? 0
+            r.packs[at].el = el
+            assert r.burn_on_drone(id, 0)
+            after.push(r.drones[0].aff)
+        }
+        assert after == [.None, .None, .Some(.Fire), .Some(.Fire), .Some(.Fire), .Some(.Air)]
+    }
+}
+
+test "new drones cost 5, 10, then 15 packs" {
+    provide { Dice.Seeded(8) } {
+        let r = rich(40)
+        let drones: u64 = 1
+        for cost in [5u64, 10, 15] {
+            assert r.drone_cost() == cost
+            for _ in 0..cost {
+                assert r.drones.len() == drones
+                assert r.burn_for_drone(spare(r))
+            }
+            drones += 1
+            assert r.drones.len() == drones
+        }
+        assert r.packs.len() == 13
+        assert !r.burn_for_drone(spare(r))
+    }
+}
+
+/// The risk in percent of burning an element on a pack that has already taken these.
+priv fn risk(done: Vec<Element>, el: Element) -> u64 needs { Dice } {
+    let r = rich(1)
+    r.packs[0].done = done.clone()
+    r.packs[3].el = el
+    (r.risk_of(3, 0) * 100.0 + 0.5).floor().to_u64()
+}
+
+test "repeats of an element get riskier, up to 90%" {
+    provide { Dice.Seeded(9) } {
+        assert risk([], .Air) == 0
+        assert risk([.Air], .Fire) == 0
+        assert risk([.Air, .Earth, .Water], .Fire) == 0
+        assert risk([.Air], .Air) == 15
+        assert risk([.Air, .Air], .Air) == 30
+        assert risk([.Air, .Air, .Earth], .Earth) == 30
+        assert risk([.Air, .Air, .Air, .Air, .Air, .Air, .Air, .Air], .Air) == 90
+    }
+}
+
+test "a repeat that holds is noted on the pack" {
+    provide { Dice.Always(0.2) } {
+        let r = rich(3)
+        r.packs[0].done = [.Earth]
+        r.packs[5].el = .Earth
+        assert r.burn_on_pack(5, 0) == .Done
+        assert r.packs[0].done == [.Earth, .Earth]
+    }
+}
+
+test "a risky burn is refused if losing both packs would ground the run" {
+    provide { Dice.Seeded(10) } {
+        let r = new_run(Settings {})
+        r.packs[1].el = .Earth
+        assert r.can_burn(1, .Some(0), .None)
+        r.packs[0].done = [.Earth]
+        assert !r.can_burn(1, .Some(0), .None)
+    }
+}
+
+test "starting packs use every element in the end, and packs won later every curve" {
+    provide { Dice.Seeded(11) } {
+        let els: Set<str> = Set.new()
+        for _ in 0..60 { for p in new_run(Settings {}).packs { let _ = els.insert(bare(p.el)) } }
+        assert els.len() == 4
+        let curves: Set<str> = Set.new()
+        for p in rich(100).packs { let _ = curves.insert(bare(p.dist)) }
+        assert curves.len() == 4
+    }
+}
+
+test "re-etch has to be found, changes every mark and burns a pack" {
+    provide { Dice.Seeded(12) } {
+        let r = rich(1)
+        let old = r.packs[0].cards.clone()
+        assert !r.burn_for_marks(3, 0)
+        r.found.push(.Etch)
+        assert r.burn_for_marks(3, 0)
+        for i in 0..5 { assert r.packs[0].cards[i].mark != old[i].mark }
+        assert r.packs.len() == 3
+    }
+}

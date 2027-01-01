@@ -1,0 +1,7 @@
+/// Plays whole runs with different spending plans, to see how far they get.
+Package {
+    name: "garbagetron.sim"
+    entry: "garbagetron.sim.main"
+    caps: [.Env, .Stdio]
+    deps: [Dep { name: "garbagetron", caps: [] }]
+}

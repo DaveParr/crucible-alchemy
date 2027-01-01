@@ -1,0 +1,306 @@
+namespace garbagetron.screens
+
+/// What a card in a hand is, so it can keep its place: which pack card, which fusion, or Spare Parts.
+priv fn key_of(c: garbagetron.Card) -> str {
+    if c.spare { return "spare" }
+    if c.key is .Some(k) { return "fusion$k" }
+    if c.src.len() > 0 { c.src.clone() } else { "card" }
+}
+
+/// Works out where each card of the shown hand sits. Each keeps its place until the turn ends: a played
+/// card leaves a gap, and a drawn card fills the first gap. The answer has the hand's index at each place.
+priv fn Game.seat(mut s: Game, turn: u64, hand: [garbagetron.Card]) -> Vec<Option<u64>> {
+    if s.seats.turn != turn { s.seats = Seats { turn } }
+    for _ in s.seats.of.len()..s.unit + 1 { s.seats.of.push([]) }
+    let keys = s.seats.of[s.unit].clone()
+    let at: Vec<Option<u64>> = [.None for _ in keys]
+    let late: Vec<u64> = []
+    for i in 0..hand.len() {
+        let key = key_of(hand[i])
+        let found = false
+        for n in 0..keys.len() {
+            if !found && keys[n] == key && at[n].is_none() {
+                at[n] = .Some(i)
+                found = true
+            }
+        }
+        if !found { late.push(i) }
+    }
+    for i in late {
+        let gap = at.len()
+        for n in 0..at.len() { if at[n].is_none() && gap == at.len() { gap = n } }
+        if gap == at.len() {
+            at.push(.Some(i))
+            keys.push(key_of(hand[i]))
+        } else {
+            at[gap] = .Some(i)
+            keys[gap] = key_of(hand[i])
+        }
+    }
+    s.seats.of[s.unit] = move keys
+    at
+}
+
+/// Several small facts in a row, leaving out those that are zero.
+priv fn stats(list: [(i64, str)]) -> str {
+    let out: Vec<str> = []
+    for (n, name) in list { if n != 0 { out.push("$name $n") } }
+    std.text.join(out, ", ")
+}
+
+priv fn intent(g: garbagetron.Fight) -> str {
+    let k = g.next_move()
+    let out: Vec<str> = []
+    if k.a > 0 { out.push("Attack for ${std.num.max(0, k.a + g.anger() - g.foe.jam)}") }
+    if k.s > 0 { out.push("Gain ${k.s} shield") }
+    if k.l > 0 { out.push("Add ${k.l} leak") }
+    if k.charge > 0 { out.push("Charging a big attack") }
+    std.text.join(out, ", ")
+}
+
+// ---- What cards say ----
+
+priv fn says(g: garbagetron.Fight, u: garbagetron.Unit, c: garbagetron.Card) -> str {
+    if c.spare { return "Spare Parts. Can't be played. Put it on a fusion to keep that fusion." }
+    let lost = if c.loose() && c.key.is_some() { " Lost after this battle unless reinforced." } else { "" }
+    "${c.title()}. ${std.text.join(g.describe(c, u.aff), ". ")}.$lost"
+}
+
+priv fn join_says(g: garbagetron.Fight, u: garbagetron.Unit, a: u64, b: u64, ask: bool) -> str {
+    let start = if ask { "" } else { "Let go to " }
+    let end = if ask { "?" } else { "." }
+    match joins(g, u, a, b) {
+        .None => ""
+        .Some(.Fuse(card)) => "$start${if ask { "Fuse" } else { "fuse" }} ${card.title()}$end You lose both cards after the battle unless you reinforce it."
+        .Some(.Fix(i)) => "$start${if ask { "Reinforce" } else { "reinforce" }} ${u.hand[i].title()}$end You keep it after the battle."
+    }
+}
+
+/// What a dragged card says over the fight, over another card, or over nothing.
+pub fn Game.aim(s: Game, i: u64, over: Option<u64>, field: bool) -> str {
+    let .Some(g) = s.g else { return "" }
+    if s.unit >= g.units.len() || i >= g.units[s.unit].hand.len() { return "" }
+    let u = g.units[s.unit].clone()
+    let c = u.hand[i].clone()
+    if field && !c.spare {
+        if u.plays == 0 { return "${drone_name(u.di)} has no actions left" }
+        return "Let go to play it. ${std.text.join(g.describe(c, u.aff), ". ")}."
+    }
+    if over is .Some(b) {
+        let text = join_says(g, u, i, b, false)
+        if text.len() > 0 { return text }
+    }
+    says(g, u, c)
+}
+
+/// The cards of the shown hand that this one can join.
+pub fn Game.mates(s: Game, i: u64) -> Vec<u64> {
+    let .Some(g) = s.g else { return [] }
+    if s.unit >= g.units.len() { return [] }
+    [b for b in 0..g.units[s.unit].hand.len() if joins(g, g.units[s.unit], i, b).is_some()]
+}
+
+// ---- The battle: a fanned hand under the fight ----
+
+/// Where a card sits in the fan, for the style sheet.
+priv fn fan_place(place: u64, count: u64) -> str {
+    let middle = (count - 1).to_f64() / 2.0
+    let off = place.to_f64() - middle
+    let t = if middle > 0.0 { off / middle } else { 0.0 }
+    "--o:${fixed(off, 1)};--n:${std.num.max(count - 1, 1)};--y:${fixed(t * t * 16.0, 0)}px;--r:${fixed(t * 6.0, 1)}deg"
+}
+
+priv fn Game.card_html(s: Game, g: garbagetron.Fight, u: garbagetron.Unit, at: Option<u64>, place: u64, count: u64) -> str {
+    let where_at = fan_place(place, count)
+    let .Some(i) = at else { return "<span class='gapcard' style='$where_at'></span>" }
+    let c = u.hand[i].clone()
+    let up = s.lift == .Some(i)
+    let state = if up {
+        "lift"
+    } else if s.onto == .Some(i) {
+        "onto"
+    } else if s.lift is .Some(a) {
+        if joins(g, u, a, i).is_some() { "could" } else { "" }
+    } else {
+        ""
+    }
+    let kind = if c.el is .Some(el) { tag(el) } else { "spare" }
+    let class = "cd $kind ${if c.fusion.is_some() { "fusion" } else { "" }} $state ${if u.plays > 0 { "" } else { "spent" }}"
+    let head = "<button class='$class' data-a='card:$i' data-c='$i' data-key='$place:${key_of(c)}' aria-pressed='$up' style='$where_at'>"
+    if c.spare { return "$head<span class='top'><b class='n'>Spare Parts</b></span>$NUT<span>Put on a fusion to keep it</span></button>" }
+    let total: i64 = 0
+    let notes: Vec<str> = []
+    for b in c.effects() {
+        total += g.value_on(b.v, b.el, u.aff)
+        if notes.len() == 0 && garbagetron.matches(g.fi, b.el, u.aff) { notes.push("Match") }
+    }
+    if c.solid { notes.push("Reinforced") }
+    let keep = if notes.len() > 0 { "<span class='keep'>${std.text.join(notes, ", ")}</span>" } else { "" }
+    let el = if c.el is .Some(e) { sym(e) } else { "" }
+    "$head<span class='top'><b class='n'>$total</b>${mark_of(s.r, c)}$el</span><b>${c.title()}</b><span>${std.text.join(g.describe(c, u.aff), ".<br>")}</span>$keep</button>"
+}
+
+/// Whether a drone still has something to do.
+priv fn busy(u: garbagetron.Unit) -> bool {
+    if u.plays == 0 { return false }
+    for c in u.hand { if !c.spare { return true } }
+    false
+}
+
+priv fn Game.battle_foot(s: Game, g: garbagetron.Fight, u: garbagetron.Unit) -> str {
+    if s.lift is .Some(a) {
+        if s.onto is .Some(b) {
+            if joins(g, u, a, b) is .Some(j) {
+                let text = if j is .Fuse(_) { "Fuse and play" } else { "Reinforce" }
+                return "${button("calm", "Cancel", "")}${button("join", text, "go wide")}"
+            }
+        }
+        return "${button("calm", "Put back", "")}${button_if(s.playable(a), "playc", "Play", "go wide")}"
+    }
+    let other: Option<u64> = .None
+    for i in 0..g.units.len() { if other.is_none() && busy(g.units[i]) { other = .Some(i) } }
+    let jig = if g.can_jig(u) { button("jig", "Jig", "") } else { "" }
+    let end = button("end", "End turn", if other.is_some() { "wide" } else { "wide go" })
+    let switch = ""
+    if other is .Some(i) { if !busy(u) { switch = button("unit:$i", drone_name(g.units[i].di), "go wide") } }
+    "$jig$end$switch"
+}
+
+priv fn Game.battle_say(s: Game, g: garbagetron.Fight, u: garbagetron.Unit) -> str {
+    if s.lift is .Some(a) {
+        if s.onto is .Some(b) {
+            let text = join_says(g, u, a, b, true)
+            if text.len() > 0 { return text }
+        }
+        return says(g, u, u.hand[a])
+    }
+    if g.log.len() > 0 { return g.log.clone() }
+    "Drag a card up to play it. ${drone_name(u.di)} has ${plural(u.acts, "action")} a turn."
+}
+
+/// A drone with more actions than this shows a number instead of a dot for each.
+const MOST_PIPS: u64 = 4
+
+priv fn Game.battle_html(mut s: Game, g: garbagetron.Fight) -> str {
+    if s.unit >= g.units.len() { s.unit = 0 }
+    let u = g.units[s.unit].clone()
+    if s.lift is .Some(i) { if i >= u.hand.len() { s.calm() } }
+    let seats = s.seat(g.turn, u.hand)
+    let cards = ""
+    for n in 0..seats.len() { cards.push(s.card_html(g, u, seats[n], n, seats.len())) }
+    let m = g.me
+    let theirs = stats([(g.foe.sh, "Shield"), (g.foe.cor, "Corrosion"), (g.foe.jam, "Jam")])
+    let ours = stats([(m.sh, "Shield"), (m.spikes, "Spikes"), (m.expose, "Expose"), (m.leak, "Leak")])
+    let foe = "<div class='foerow'><div class='who'><b class='n'>${g.foe.n}</b><div class='bar theirs'><i style='width:${share(g.foe.hp.to_f64(), g.foe.max.to_f64())}'></i></div><div class='st'>${g.foe.hp} of ${g.foe.max} hull<br>$theirs</div><div class='intent'>${intent(g)}</div></div><div class='art ${if s.hf { "hit" } else { "" }}'>${foe_art(Foe { faction: g.fi, boss: g.foe.boss, hard: g.foe.hard }, "foe")}</div></div>"
+    let ship = "<div class='who'><div class='art ${if s.hm { "hit" } else { "" }}'>${ship_art("ours")}</div><div class='bar'><i style='width:${share(m.hp.to_f64(), m.max.to_f64())}'></i></div><div class='st'>${m.hp} of ${m.max} hull<br>$ours</div></div>"
+    let wing = ""
+    for i in 0..g.units.len() {
+        let x = g.units[i].clone()
+        let on = i == s.unit
+        let pips = ""
+        if x.acts > MOST_PIPS {
+            pips = "<i class='${if x.plays > 0 { "on" } else { "" }}'></i><b class='n'>${x.plays}</b>"
+        } else {
+            for k in 0..x.acts { pips.push(if k < x.plays { "<i class='on'></i>" } else { "<i></i>" }) }
+        }
+        wing.push("<button class='unit ${if on { "on" } else { "" }}' data-a='unit:$i' aria-pressed='$on' aria-label='${drone_name(x.di)}, ${plural(x.plays, "action")} left'>${drone_art(x.aff, "wing$i")}<b class='n'>${drone_name(x.di)}</b><span class='pips'>$pips</span></button>")
+    }
+    let count = "<p class='count'>Round ${s.r.round}, turn ${g.turn}. ${plural(u.draw.len(), "card")} left to draw</p>"
+    "<div class='battle'><div class='scene' data-drop='field'>$foe<div class='ourrow'>$ship<div class='wing n${g.units.len()}'>$wing</div></div></div><div class='tray'><p class='say' role='status'>${s.battle_say(g, u)}</p><div class='fan' data-unit='${s.unit}' data-turn='${g.turn}'>$cards</div><div class='foot'>${s.battle_foot(g, u)}</div>$count</div></div>"
+}
+
+// ---- After the battle ----
+
+priv fn Game.weld_html(s: Game, g: garbagetron.Fight) -> str {
+    let list = ""
+    for i in weldable(s.r, g) {
+        let c = g.fusions[i].card.clone()
+        let what: Vec<str> = [b.fx.text(b.v) for b in c.effects()]
+        let icon = if c.fusion is .Some(f) { symbol(f) } else { "" }
+        list.push("<button class='find' data-a='weld:$i'><b class='n'>$icon ${c.title()}</b><span class='small'>${std.text.join(what, ". ")}</span></button>")
+    }
+    "<div class='end'><h2>${g.foe.n} is scrap</h2><p>Field weld: pick one fusion to keep. The others are lost with their cards.</p><div class='finds'>$list</div></div>"
+}
+
+/// What a win brought.
+priv fn Game.spoils(s: Game, w: garbagetron.Winnings) -> str {
+    let out = ""
+    if w.kept.len() > 0 || w.lost > 0 {
+        let kept: Vec<str> = ["${symbol(k.fusion)} ${k.name}" for k in w.kept]
+        let keep = if kept.len() > 0 { "You keep ${std.text.join(kept, ", ")}. " } else { "" }
+        let lost = if w.lost > 0 { "${plural(w.lost, "card")} used in fusions you didn't reinforce ${if w.lost == 1 { "is" } else { "are" }} gone." } else { "" }
+        out.push("<p>$keep$lost</p>")
+    }
+    out.push("<p>You salvage ${plural(w.packs.len(), "pack")}.</p><div class='packs'>")
+    for id in w.packs {
+        let .Some(p) = s.pack(.Some(id)) else { continue }
+        let values = ""
+        for c in p.cards { values.push("<b class='${if c.fusion.is_some() { "fused" } else { "" }}'>${c.v}${mark_of(s.r, c)}</b>") }
+        out.push("<div class='pack ${tag(p.el)}'><span class='top'>${sym(p.el)}<b class='n'>${p.name}</b>${shape(p.dist)}</span><span class='in'>${bars(p, "")}<span class='vals'>$values</span></span></div>")
+    }
+    out.push("</div>")
+    out
+}
+
+/// How much each pack that fought did, most first.
+priv fn Game.scores(s: Game, g: garbagetron.Fight) -> str {
+    let ids: Vec<u64> = []
+    for u in g.units {
+        for pile in [u.draw.clone(), u.disc.clone(), u.hand.clone()] {
+            for c in pile {
+                if c.pid is .Some(id) { if !ids.contains(id) && s.r.find(id).is_some() { ids.push(id) } }
+            }
+        }
+    }
+    let top: i64 = 1
+    g.by.for_each { _, n => top = std.num.max(top, n) }
+    let out = ""
+    while ids.len() > 0 {
+        let best: u64 = 0
+        for i in 1..ids.len() { if did(g, ids[i]) > did(g, ids[best]) { best = i } }
+        let .Some(id) = garbagetron.take_at(mut ids, best) else { break }
+        let .Some(p) = s.pack(.Some(id)) else { continue }
+        let n = did(g, id)
+        out.push("<div class='cb ${tag(p.el)}'><span>${full(p)}</span><div><i style='width:${share(n.to_f64(), top.to_f64())}'></i></div><b>$n</b></div>")
+    }
+    out
+}
+
+priv fn did(g: garbagetron.Fight, id: u64) -> i64 { g.by.lookup("$id") ?? 0 }
+
+priv fn Game.over_html(s: Game, g: garbagetron.Fight) -> str {
+    let r = s.r.clone()
+    let title = "Your ship is scrap"
+    let body = ""
+    let next = "<div>${button("fresh", "New run", "go")}</div>"
+    if s.won is .Some(w) {
+        title = "${g.foe.n} is scrap"
+        body = s.spoils(w)
+        if w.prize is .Some(d) { body.push("<h3>Boss discovery</h3><div class='finds'>${discovery(d)}</div>") }
+        if w.extra > 0 { body.push("<p>There is nothing left to discover, so you salvage ${w.extra} extra.</p>") }
+        next = "<div>${button("next", "Prepare for round ${r.round}", "go")}</div>"
+        if r.offer.len() > 0 {
+            let list = ""
+            for d in r.offer {
+                let n: u64 = 0
+                for k in 0..garbagetron.DISCOVERIES.len() { if garbagetron.DISCOVERIES[k] == d { n = k } }
+                list.push("<button class='find' data-a='take:$n'><b class='n'>${d.name()}</b><span class='small'>${d.text()}</span></button>")
+            }
+            next = "<h3>${if r.offer.len() > 1 { "Choose a discovery" } else { "Take your discovery" }}</h3><div class='finds'>$list</div>"
+        }
+    } else if g.over == garbagetron.WIN {
+        return s.weld_html(g)
+    } else {
+        body = "<p>The run ends in round ${r.round}, with ${plural(r.round - 1, "win")}. Best run: ${plural(s.best, "win")}.</p>"
+    }
+    "<div class='end'><h2>$title</h2>$body$next<h3>What each pack did</h3><p class='small soft'>Damage, shield, repair and status added together, over ${plural(g.turn, "turn")}.</p>${s.scores(g)}</div>"
+}
+
+/// The whole screen.
+pub fn Game.html(mut s: Game) -> str {
+    let .Some(g) = s.g.clone() else { return s.hangar_html() }
+    if g.over == garbagetron.GOING { return s.battle_html(g) }
+    let ours = if s.hm { "hit" } else { "" }
+    let theirs = if s.hf { "hit" } else { "" }
+    "<div class='arena'><div class='wrap sides'><div class='$ours'>${ship_art("ours")}</div><div class='$theirs'>${foe_art(Foe { faction: g.fi, boss: g.foe.boss, hard: g.foe.hard }, "foe")}</div></div></div><div class='wrap'>${s.over_html(g)}</div>"
+}

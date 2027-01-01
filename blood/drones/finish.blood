@@ -1,0 +1,115 @@
+namespace garbagetron.drones
+
+/// How a drone has been painted, and what work has done to it.
+@derive(Copy)
+pub struct Finish {
+    hull: u32
+    second: u32
+    steel: u32
+    iron: u32
+    pale: u32
+    /// What shows where the paint has gone.
+    under: u32
+    rust: u32
+    dust: u32
+    /// Each from 0 to 1.
+    chips: f32
+    streaks: f32
+    dusty: f32
+    soot: f32
+    /// How different one panel is from the next.
+    patched: f32
+    /// Panels in one unit of length.
+    panels: f32
+}
+
+/// The paint of a machine by its number, plus `POLISHED` if somebody has cleaned it.
+pub fn finish(kind: u32) -> Finish {
+    let f = worn(kind & 15)
+    if kind & POLISHED == 0 { return f }
+    // New paint, bright metal, and nothing settled on it yet
+    f.hull = lift(f.hull)
+    f.second = lift(f.second)
+    f.steel = 0xc4c7c8
+    f.iron = 0x4a4c52
+    f.pale = 0xe9e4d6
+    f.chips = 0.0
+    f.streaks = 0.0
+    f.dusty = 0.0
+    f.soot = 0.12
+    f.patched = 0.0
+    f
+}
+
+/// A colour cleaned of its dirt.
+fn lift(c: u32) -> u32 {
+    let p = rgb(c).scale(1.22).add(Point.splat(16.0))
+    (channel_of(p.x) << 16) | (channel_of(p.y) << 8) | channel_of(p.z)
+}
+
+fn worn(kind: u32) -> Finish {
+    match kind {
+        // The base: bare grey primer
+        0 => Finish { hull: 0xa3a19a, second: 0x8b8a84, steel: 0x77777a, iron: 0x47484b, pale: 0xb5b3ab, under: 0x6b6a69, rust: 0x7d5b45, dust: 0xa89c88, chips: 0.42, streaks: 0.3, dusty: 0.35, soot: 0.35, patched: 0.35, panels: 1.0 }
+        // Fire: red oxide and black iron
+        1 => Finish { hull: 0x93412a, second: 0x3b3432, steel: 0x6d6158, iron: 0x2b2827, pale: 0x8d7d6c, under: 0x2e2624, rust: 0x5a2c1c, dust: 0x6a5648, chips: 0.55, streaks: 0.35, dusty: 0.2, soot: 0.85, patched: 0.3, panels: 1.1 }
+        // Air: bleached bone and canvas
+        2 => Finish { hull: 0xe0d8c2, second: 0xb7b8aa, steel: 0xa19c90, iron: 0x605d57, pale: 0xe6dfcd, under: 0xa09684, rust: 0xa5733f, dust: 0xe2d3ae, chips: 0.45, streaks: 0.25, dusty: 0.5, soot: 0.12, patched: 0.3, panels: 1.5 }
+        // Water: deep teal and buoy white
+        3 => Finish { hull: 0x2f6068, second: 0x274a55, steel: 0x7c8480, iron: 0x2c383b, pale: 0xd0cdbb, under: 0x7a4a2c, rust: 0x8c4a22, dust: 0xa5bab4, chips: 0.46, streaks: 0.85, dusty: 0.2, soot: 0.3, patched: 0.12, panels: 0.8 }
+        // Cinder Choir: soot, scale and heat-stained iron
+        5 => Finish { hull: 0x57362b, second: 0x35302e, steel: 0x7a6154, iron: 0x272423, pale: 0x8d7d6c, under: 0x231d1c, rust: 0x7a3a20, dust: 0x6f5b4e, chips: 0.5, streaks: 0.7, dusty: 0.25, soot: 1.0, patched: 0.25, panels: 1.2 }
+        // Basalt Synod: dark stone, moss and quarry paint
+        6 => Finish { hull: 0x4d5250, second: 0x5b6b4a, steel: 0x7d7f78, iron: 0x33373a, pale: 0x6d726d, under: 0x3a3d38, rust: 0x5d4c33, dust: 0x9aa283, chips: 0.6, streaks: 0.45, dusty: 0.6, soot: 0.5, patched: 0.1, panels: 0.7 }
+        // Vapour Court: tarnished gilt and yellowed enamel
+        7 => Finish { hull: 0xb39a5e, second: 0x7c7f6d, steel: 0x9b9a8c, iron: 0x4b4a42, pale: 0xd9cfae, under: 0x5b5138, rust: 0x5f7f68, dust: 0xd8c998, chips: 0.5, streaks: 0.8, dusty: 0.4, soot: 0.3, patched: 0.2, panels: 1.4 }
+        // Your ship: whatever was in the tin
+        8 => Finish { hull: 0x8f8d86, second: 0x7a5a72, steel: 0x85857f, iron: 0x3d3d40, pale: 0xc9bfa6, under: 0x6a5140, rust: 0x8a5530, dust: 0xb0a288, chips: 0.6, streaks: 0.55, dusty: 0.35, soot: 0.4, patched: 0.75, panels: 1.3 }
+        // The hangar: dull enamel, rust and years of soot
+        9 => Finish { hull: 0x4e5350, second: 0x6a4c39, steel: 0x666762, iron: 0x303134, pale: 0x7d7c70, under: 0x3c3733, rust: 0x74482c, dust: 0x8d8472, chips: 0.45, streaks: 0.75, dusty: 0.25, soot: 0.5, patched: 0.2, panels: 0.8 }
+        // The yard: dust over everything
+        10 => Finish { hull: 0x65513f, second: 0x6f4a35, steel: 0x74695c, iron: 0x443a34, pale: 0x8f7f69, under: 0x4a3a2d, rust: 0x7c4a2c, dust: 0xa38460, chips: 0.6, streaks: 0.6, dusty: 0.9, soot: 0.35, patched: 0.2, panels: 0.4 }
+        // Earth: clay and olive
+        _ => Finish { hull: 0x94704a, second: 0x646a41, steel: 0x7b7468, iron: 0x3d382f, pale: 0xa29a88, under: 0x4d3f31, rust: 0x6e4526, dust: 0xa58a60, chips: 0.55, streaks: 0.4, dusty: 0.6, soot: 0.45, patched: 0.15, panels: 0.9 }
+    }
+}
+
+@overflow(wrap)
+pub fn hash(x: i32, y: i32, z: i32) -> f32 {
+    let u: u32 = (x + 5000).to_u32() * 374761393 + (y + 5000).to_u32() * 668265263 + (z + 5000).to_u32() * 1440662683
+    let a: u32 = (u ^ (u >> 13)) * 1274126177
+    ((a ^ (a >> 16)) & 0xffff).to_f32() / 65535.0
+}
+
+fn ease(t: f32) -> f32 { t * t * (3.0 - 2.0 * t) }
+
+fn mid(a: f32, b: f32, t: f32) -> f32 { a + (b - a) * t }
+
+/// Smooth noise from 0 to 1.
+fn noise(x: f32, y: f32, z: f32) -> f32 {
+    let i = std.f32.floor(x)
+    let j = std.f32.floor(y)
+    let k = std.f32.floor(z)
+    let u = ease(x - i)
+    let v = ease(y - j)
+    let w = ease(z - k)
+    let a = i.to_i32()
+    let b = j.to_i32()
+    let c = k.to_i32()
+    let near = mid(mid(hash(a, b, c), hash(a + 1, b, c), u), mid(hash(a, b + 1, c), hash(a + 1, b + 1, c), u), v)
+    let far = mid(mid(hash(a, b, c + 1), hash(a + 1, b, c + 1), u), mid(hash(a, b + 1, c + 1), hash(a + 1, b + 1, c + 1), u), v)
+    mid(near, far, w)
+}
+
+/// Rough noise: four sizes at once.
+fn rough(p: Point, size: f32) -> f32 {
+    let q = p.scale(size)
+    noise(q.x, q.y, q.z) * 0.5 + noise(q.x * 2.1, q.y * 2.1, q.z * 2.1) * 0.26 + noise(q.x * 4.3, q.y * 4.3, q.z * 4.3) * 0.15 + noise(q.x * 9.1, q.y * 9.1, q.z * 9.1) * 0.09
+}
+
+fn towards(a: Point, c: u32, by: f32) -> Point { a.lerp(rgb(c), std.f32.clamp(by, 0.0, 1.0)) }
+
+fn channel(c: u32, shift: u32) -> f32 { ((c >> shift) & 255).to_f32() }
+
+fn rgb(c: u32) -> Point { Point.new(channel(c, 16), channel(c, 8), channel(c, 0)) }
+

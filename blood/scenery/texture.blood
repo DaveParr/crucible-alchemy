@@ -1,0 +1,110 @@
+namespace garbagetron.scenery
+
+/// How wide the repeating pictures are.
+pub const TILE: u64 = 512
+
+/// Smooth noise that repeats after `size` steps.
+fn noise(x: f32, y: f32, size: i32, salt: i32) -> f32 {
+    let i = std.f32.floor(x)
+    let j = std.f32.floor(y)
+    let u = ease(x - i)
+    let v = ease(y - j)
+    let a = i.to_i32()
+    let b = j.to_i32()
+    mid(mid(at(a, b, size, salt), at(a + 1, b, size, salt), u), mid(at(a, b + 1, size, salt), at(a + 1, b + 1, size, salt), u), v)
+}
+
+fn at(x: i32, y: i32, size: i32, salt: i32) -> f32 { garbagetron.drones.hash(x % size, y % size, salt) }
+
+fn ease(t: f32) -> f32 { t * t * (3.0 - 2.0 * t) }
+
+fn mid(a: f32, b: f32, t: f32) -> f32 { a + (b - a) * t }
+
+/// Four sizes of noise at once, starting from `size` steps over the tile.
+fn rough(x: u64, y: u64, size: i32, salt: i32) -> f32 {
+    let sum: f32 = 0.0
+    let s = size
+    for part in [0.5f32, 0.26, 0.15, 0.09] {
+        let k = s.to_f32() / TILE.to_f32()
+        sum += noise(x.to_f32() * k, y.to_f32() * k, s, salt + s) * part
+        s *= 2
+    }
+    sum
+}
+
+/// Noise pulled out along one direction.
+fn drawn(x: u64, y: u64, across: i32, down: i32, salt: i32) -> f32 {
+    let u = x.to_f32() * across.to_f32() / TILE.to_f32()
+    let v = y.to_f32() * down.to_f32() / TILE.to_f32()
+    let i = std.f32.floor(u).to_i32()
+    let j = std.f32.floor(v).to_i32()
+    let s = ease(u - std.f32.floor(u))
+    let t = ease(v - std.f32.floor(v))
+    let a = i % across
+    let b = (i + 1) % across
+    let c = j % down
+    let d = (j + 1) % down
+    mid(mid(garbagetron.drones.hash(a, c, salt), garbagetron.drones.hash(b, c, salt), s), mid(garbagetron.drones.hash(a, d, salt), garbagetron.drones.hash(b, d, salt), s), t)
+}
+
+/// A colour from 0 to 255 a channel, and how solid it is from 0 to 1.
+@derive(Copy)
+pub struct Ink { pub r: f32, pub g: f32, pub b: f32, pub a: f32 = 1.0 }
+
+pub fn ink(c: u32, a: f32 = 1.0) -> Ink { Ink { r: ((c >> 16) & 255).to_f32(), g: ((c >> 8) & 255).to_f32(), b: (c & 255).to_f32(), a } }
+
+pub fn Ink.lit(c: Ink, k: f32) -> Ink { Ink { r: c.r * k, g: c.g * k, b: c.b * k, a: c.a } }
+
+/// One colour laid over another.
+pub fn Ink.over(top: Ink, under: Ink) -> Ink {
+    let a = top.a + under.a * (1.0 - top.a)
+    if a < 0.001 { return Ink { r: 0.0, g: 0.0, b: 0.0, a: 0.0 } }
+    let k = top.a / a
+    Ink { r: mid(under.r, top.r, k), g: mid(under.g, top.g, k), b: mid(under.b, top.b, k), a }
+}
+
+/// How chipped the paint is: over 0 it has gone.
+fn chip(x: u64, y: u64, salt: i32) -> f32 { rough(x, y, 16, salt) - 0.7 }
+
+/// Thin scratches, each a stretch of a line that hardly bends.
+fn scratch(x: u64, y: u64) -> f32 {
+    let best: f32 = 0.0
+    for k in 0..3 {
+        let bend = noise(y.to_f32() * 3.0 / 512.0, k.to_f32() * 7.0, 3, 60 + k.to_i32()) * 70.0
+        let lean = if k % 2 == 0 { y } else { TILE - 1 - y }
+        let along = std.f32.rem_euclid(x.to_f32() + bend + lean.to_f32() * (k + 1).to_f32(), TILE.to_f32())
+        let gone = drawn((along.to_u64()) % TILE, y, 64, 6, 70 + k.to_i32())
+        if gone > 0.8 && along.to_u64() % 8 == 3 { best = std.f32.max(best, (gone - 0.8) * 5.0) }
+    }
+    best
+}
+
+/// Painted steel that has been leaned on for years.
+pub fn plate(x: u64, y: u64) -> Ink {
+    let c = ink(0x4b4a46).lit(0.8 + rough(x, y, 4, 1) * 0.42)
+    c = ink(0x6a4a34, std.f32.smoothstep(0.5, 0.75, drawn(x, y, 40, 3, 2) * 0.6 + rough(x, y, 5, 3) * 0.6) * 0.3).over(c)
+    c = ink(0x1f1d1b, std.f32.smoothstep(0.52, 0.74, rough(x, y, 3, 4)) * 0.3).over(c)
+    let gone = chip(x, y, 5) - 0.055
+    if gone > 0.0 { c = ink(if gone > 0.05 { 0x6b4630 } else { 0x2b2624 }).lit(0.8 + rough(x, y, 30, 6) * 0.4) } else if chip(x, (y + 2) % TILE, 5) > 0.055 { c = ink(0x807c73, 0.55).over(c) }
+    ink(0x8e897f, scratch(x, y) * 0.4).over(c)
+}
+
+/// The same wear by itself, to lay over any colour.
+pub fn wear(x: u64, y: u64) -> Ink {
+    let c = ink(0x2a1d14, std.f32.smoothstep(0.42, 0.8, rough(x, y, 4, 11)) * 0.42)
+    c = ink(0x4e2c18, std.f32.smoothstep(0.52, 0.8, drawn(x, y, 46, 3, 12) * 0.55 + rough(x, y, 6, 13) * 0.55) * 0.5).over(c)
+    let gone = chip(x, y, 14)
+    if gone > 0.0 { c = ink(if gone > 0.045 { 0x7a5138 } else { 0x2c2523 }, 0.92) } else if chip(x, (y + 2) % TILE, 14) > 0.0 { c = ink(0xfff2d8, 0.4).over(c) }
+    ink(0xfff2d8, scratch(x, y) * 0.35).over(c)
+}
+
+/// Card that has been in and out of a pocket.
+pub fn paper(x: u64, y: u64) -> Ink {
+    let c = ink(0xd8cba9).lit(0.9 + rough(x, y, 5, 21) * 0.18)
+    c = c.lit(0.97 + drawn(x, y, 24, 220, 22) * 0.05)
+    c = ink(0x9a7444, std.f32.smoothstep(0.54, 0.8, rough(x, y, 4, 23)) * 0.5).over(c)
+    // Rings and creases
+    let ring = (noise(x.to_f32() * 3.0 / 512.0, y.to_f32() * 3.0 / 512.0, 3, 24) - 0.52).abs()
+    if ring < 0.012 { c = ink(0x7c5a34, 0.22).over(c) }
+    ink(0x3a2c1f, std.f32.smoothstep(0.74, 0.8, rough(x, y, 30, 25)) * 0.35).over(c)
+}

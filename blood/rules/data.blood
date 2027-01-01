@@ -1,0 +1,269 @@
+namespace garbagetron
+
+/// A variant's bare name: `Element.Fire` shows as Fire.
+pub fn bare<T: std.Show>(x: T) -> str {
+    let shown = "$x"
+    let dot = shown.find(".") ?? return shown
+    shown[dot + 1..]
+}
+
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase")
+pub enum Element { Fire, Air, Water, Earth }
+
+pub const ELEMENTS: [Element; 4] = [.Fire, .Air, .Water, .Earth]
+
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase")
+pub enum Effect {
+    Blast, Pierce, Overload
+    Corrode, Jam, Expose
+    Repair, Siphon, Recycle
+    Plate, Ram, Spikes
+}
+
+pub const EFFECTS: [Effect; 12] = [
+    .Blast, .Pierce, .Overload,
+    .Corrode, .Jam, .Expose,
+    .Repair, .Siphon, .Recycle,
+    .Plate, .Ram, .Spikes,
+]
+
+/// Half of a card's value, rounded up.
+pub fn half(v: i64) -> i64 { (v + 1) / 2 }
+
+pub fn Effect.element(fx: Effect) -> Element {
+    match fx {
+        .Blast | .Pierce | .Overload => .Fire
+        .Corrode | .Jam | .Expose => .Air
+        .Repair | .Siphon | .Recycle => .Water
+        .Plate | .Ram | .Spikes => .Earth
+    }
+}
+
+pub fn Effect.name(fx: Effect) -> str { bare(fx) }
+
+/// What the card says it does at value v.
+pub fn Effect.text(fx: Effect, v: i64) -> str {
+    let h = half(v)
+    match fx {
+        .Blast => "Deal ${v + 2} damage"
+        .Pierce => "Deal $v damage, ignoring shield"
+        .Overload => "Deal ${2 * v} damage, lose 3 hull"
+        .Corrode => "Add ${h + 1} corrosion"
+        .Jam => "Next enemy attack is ${v + 2} weaker"
+        .Expose => "Your next damage card deals ${v + 3} more"
+        .Repair => "Restore ${v + 1} hull"
+        .Siphon => "Deal ${h + 1} damage, restore $h hull"
+        .Recycle => "Gain ${h + 1} shield, draw 2"
+        .Plate => "Gain ${v + 3} shield"
+        .Ram => "Deal $h damage plus your shield"
+        .Spikes => "Gain ${h + 1} shield. If attacked, deal $v back"
+    }
+}
+
+/// The curves a pack's numbers are rolled on.
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase")
+pub enum Curve { Power, Log, Normal, Bimodal }
+
+pub const CURVES: [Curve; 4] = [.Power, .Log, .Normal, .Bimodal]
+
+priv fn bell(t: f64, middle: f64, width: f64) -> f64 {
+    let x = (t - middle) / width
+    std.f64.exp(-(x * x) / 2.0)
+}
+
+/// How likely a number is, t of the way (0 to 1) through the pack's range.
+pub fn Curve.at(c: Curve, t: f64) -> f64 {
+    match c {
+        .Power => std.f64.pow(t, -1.3)
+        .Log => std.f64.ln(1.0 + 9.0 * t)
+        .Normal => bell(t, 0.5, 0.18)
+        .Bimodal => bell(t, 0.1, 0.13) + bell(t, 0.9, 0.13)
+    }
+}
+
+/// The span a new pack's highest number is rolled from.
+pub fn Curve.max(c: Curve) -> (i64, i64) {
+    match c {
+        .Power => (8, 11)
+        .Log => (4, 6)
+        .Normal => (5, 8)
+        .Bimodal => (6, 9)
+    }
+}
+
+/// Simple marks on cards. Two cards fuse only if their marks make a historical symbol.
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase")
+pub enum Mark { Circle, Crescent, Cross, Dart, Bar }
+
+pub const MARKS: [Mark; 5] = [.Circle, .Crescent, .Cross, .Dart, .Bar]
+
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase")
+pub enum Symbol { Copper, Iron, Salt, Congelation, Lead }
+
+pub const SYMBOLS: [Symbol; 5] = [.Copper, .Iron, .Salt, .Congelation, .Lead]
+
+pub fn Symbol.name(s: Symbol) -> str {
+    if s is .Congelation { "Crystal" } else { bare(s) }
+}
+
+pub fn Symbol.marks(s: Symbol) -> (Mark, Mark) {
+    match s {
+        .Copper => (.Circle, .Cross)
+        .Iron => (.Circle, .Dart)
+        .Salt => (.Circle, .Bar)
+        .Congelation => (.Circle, .Crescent)
+        .Lead => (.Crescent, .Cross)
+    }
+}
+
+pub fn fusion_of(a: Mark, b: Mark) -> Option<Symbol> {
+    for s in SYMBOLS {
+        let (x, y) = s.marks()
+        if (a == x && b == y) || (a == y && b == x) { return .Some(s) }
+    }
+    .None
+}
+
+/// One turn of an opponent's pattern: attack, shield, leak, or charging up.
+@derive(Copy, Eq, Show, std.Json)
+pub struct Move {
+    a: i64 = 0
+    s: i64 = 0
+    l: i64 = 0
+    charge: i64 = 0
+}
+
+@derive(Eq, Show, std.Json)
+pub struct Faction {
+    n: str
+    el: Element
+    hp: i64
+    d: str
+    m: Vec<Move>
+}
+
+pub const FACTIONS: u64 = 3
+
+pub fn faction(i: u64) -> Faction {
+    match i {
+        0 => Faction {
+            n: "Cinder Choir"
+            el: .Fire
+            hp: 46
+            d: "Charges up, then hits very hard."
+            m: [Move { a: 6 }, Move { a: 7 }, Move { charge: 1 }, Move { a: 15 }]
+        }
+        1 => Faction {
+            n: "Basalt Synod"
+            el: .Earth
+            hp: 40
+            d: "Hides behind heavy shields."
+            m: [Move { s: 5, a: 5 }, Move { a: 9 }, Move { s: 8, a: 3 }, Move { a: 9 }]
+        }
+        _ => Faction {
+            n: "Vapour Court"
+            el: .Air
+            hp: 46
+            d: "Makes your hull leak every turn."
+            m: [Move { l: 2, a: 3 }, Move { a: 7 }, Move { l: 2, a: 5 }, Move { a: 8 }]
+        }
+    }
+}
+
+pub fn pack_names(el: Element) -> [str; 3] {
+    match el {
+        .Fire => ["Slag kit", "Kiln scraps", "Flare crate"]
+        .Air => ["Vent tangle", "Static bag", "Bellows box"]
+        .Water => ["Coolant jug", "Sump tin", "Drip feed"]
+        .Earth => ["Hull offcuts", "Ballast bin", "Rivet tray"]
+    }
+}
+
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase")
+pub enum Tier { Gate, Boss, Common }
+
+/// Found during a run and gone when it ends.
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase")
+pub enum Discovery { Improvise, Weld, Jig, Etch, Transplant }
+
+pub const DISCOVERIES: [Discovery; 5] = [.Improvise, .Weld, .Jig, .Etch, .Transplant]
+
+pub fn Discovery.tier(d: Discovery) -> Tier {
+    match d {
+        .Improvise => .Gate
+        .Weld => .Boss
+        .Jig | .Etch | .Transplant => .Common
+    }
+}
+
+pub fn Discovery.name(d: Discovery) -> str {
+    match d {
+        .Improvise => "Improvise"
+        .Weld => "Field weld"
+        .Jig => "Jig"
+        .Etch => "Re-etch"
+        .Transplant => "Transplant"
+    }
+}
+
+pub fn Discovery.text(d: Discovery) -> str {
+    match d {
+        .Improvise => "Fuse two cards in battle when their marks make a symbol."
+        .Weld => "After each win, reinforce one fusion for free."
+        .Jig => "Once per battle, redraw a hand that holds a fusion and Spare Parts."
+        .Etch => "Burn a pack to reroll the marks on another pack."
+        .Transplant => "Move reinforced fusions between packs, between battles."
+    }
+}
+
+/// Raise this whenever a rule changes how a run starts or plays. Runs begun under a lower number offer
+/// a fresh start.
+pub const RULES: u64 = 11
+pub const MAX_DRONES: u64 = 4
+/// Earth rolls a new maximum in this span: good for low packs, a gamble for high ones, never endless.
+pub const EARTH_MIN: i64 = 6
+pub const EARTH_MAX: i64 = 13
+
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase")
+pub struct Settings {
+    /// Cards per pack.
+    size: u64 = 5
+    /// Packs at the start of a run.
+    start: u64 = 3
+    /// Packs per win.
+    reward: u64 = 2
+    /// Packs burned to set a drone's affinity.
+    affinity: u64 = 3
+    /// Packs burned to build the first extra drone.
+    drone: u64 = 5
+    /// Packs added to that for every one built after it.
+    network: u64 = 5
+    /// Cards each drone draws per turn.
+    hand: u64 = 4
+    /// Cards each drone plays per turn. 0 means one for each pack loaded in it.
+    plays: u64 = 0
+    /// Affinity bonus, percent.
+    @std.Json(rename: "match")
+    match_bonus: i64 = 50
+    hull: i64 = 45
+    /// Percent added each time a pack takes an element it already has.
+    risk: u64 = 15
+    /// Cards a drone needs to fly. Cards matching its affinity count double.
+    min_cards: u64 = 10
+    /// Polished opponents on offer per act, from act 2.
+    polished: u64 = 1
+    /// A boss every this many rounds. The first one guards Improvise.
+    boss: u64 = 4
+    /// Fusions per turn, across all drones.
+    improvise: u64 = 1
+    /// Enemy strength, percent.
+    foe: u64 = 100
+}

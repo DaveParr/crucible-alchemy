@@ -1,0 +1,37 @@
+namespace garbagetron.screens
+
+/// Marks and the fused symbols, drawn as strokes in a 24 by 24 box.
+pub fn mark_path(m: garbagetron.Mark) -> str {
+    match m {
+        .Circle => "<circle cx='12' cy='12' r='8'/>"
+        .Crescent => "<path d='M3 7A9 9 0 0 0 21 7'/>"
+        .Cross => "<path d='M12 3V21M3 12H21'/>"
+        .Dart => "<path d='M4 20 19 5M10 5H19V14'/>"
+        .Bar => "<path d='M3 12H21'/>"
+    }
+}
+
+pub fn symbol_path(s: garbagetron.Symbol) -> str {
+    match s {
+        .Copper => "<circle cx='12' cy='7.5' r='5.5'/><path d='M12 13V22.5M7.5 18H16.5'/>"
+        .Iron => "<circle cx='9' cy='15' r='6'/><path d='M13.5 10.5 21 3M15 3H21V9'/>"
+        .Salt => "<circle cx='12' cy='12' r='9'/><path d='M3 12H21'/>"
+        .Congelation => "<circle cx='12' cy='15.5' r='6.5'/><path d='M4 2A8 7 0 0 0 20 2'/>"
+        .Lead => "<path d='M8 2V17M4 6H12M8 12C11 6 19 8 17 14 16 18 13 18 15 22'/>"
+    }
+}
+
+/// The Spare Parts card's picture.
+pub const NUT: str = "<svg class='nut' viewBox='0 0 48 48' aria-hidden='true'><path d='M24 4 41 14V34L24 44 7 34V14Z' fill='#a09788'/><path d='M24 4 41 14V34L24 44Z' fill='#6f675b'/><circle cx='24' cy='24' r='9' fill='#1d1b19'/></svg>"
+
+/// The hangar behind everything, painted by `scenery`. The circle and the workbench have finer pictures of their own,
+/// because the camera goes close to them.
+pub const HANGAR: str = "<div class='set'></div><div class='set by-circle'></div><div class='set by-bench'></div>"
+
+/// The lines that light up when a pack is carried. The rest of the workbench is in the picture.
+pub const BENCH_TOP: str = "<svg width='340' height='450' viewBox='0 0 340 450' aria-hidden='true'>"
+
+/// The circle's inlaid lines, which light up when a pack is carried. The rest is in the picture.
+pub const CIRCLE_TOP: str = "<svg width='372' height='372' viewBox='0 0 372 372' aria-hidden='true'><g class='lines' fill='none'><circle cx='186' cy='186' r='180' stroke-width='5'/><circle cx='186' cy='186' r='166' stroke-width='2'/><path d='M69 69H303V303H69Z' stroke-width='4'/><path d='M186 20 330 269H42Z' stroke-width='3'/><path d='M186 352 42 103H330Z' stroke-width='3'/><circle cx='186' cy='186' r='77' stroke-width='5'/></g>"
+
+pub const ARROW: str = "<svg viewBox='0 0 24 24' aria-hidden='true'><path d='M8 4 17 12 8 20' fill='none' stroke='currentColor' stroke-width='3'/></svg>"

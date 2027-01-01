@@ -6,6 +6,47 @@ history was reconstructed on 2026-12-29 from that chat and the files that surviv
 **Code kept** means the linked commit holds the files for that version. **Notes only** means the code for that version was
 overwritten by later ones and could not be recovered. Its changes are in the next version whose code was kept.
 
+## 0.16.0 - 2026-12-31
+
+- The three factions have ships in 3D, in the same worn style as the drones: Cinder Choir's foundry with a rank of organ pipes,
+  Basalt Synod's stack of columns behind three slabs of armour, and Vapour Court's barge under a gas bag, trailing lances. Each has
+  its element's aura.
+- A flagship adds a mast with searchlights, and banners. A polished ship is the same machine with new paint and bright metal.
+- Your own ship is in 3D too, patched together from parts that don't match.
+- Every screen has been restyled as worn machinery. The hangar and the scrapyard behind fights are painted from 3D models. Packs are
+  tins, cards are job tickets, buttons are bolted on, and messages come up on a screen.
+- New fonts and a new launcher icon. The rules haven't changed.
+- How this is built: [decision 3](docs/adr/0003-paint-the-scenery-once.md).
+
+## 0.15.0 - 2026-12-30
+
+- Drones are drawn in 3D, with worn paint, in the hangar, on the workbench and in fights. A drone with no affinity is a plain grey
+  shell with one propeller and an empty core. Setting an affinity turns it into a different machine:
+  - Fire: a pressure barrel on three rockets.
+  - Air: a watchtower under a patched gas bag.
+  - Water: a caged diving hull standing on four water jets.
+  - Earth: an armoured deck held up by wound stones.
+- A shader gives each affinity an aura and draws its thrust. Without WebGL 2 the drones appear without them.
+- The next drone starts as a plan on the workbench and is filled in piece by piece as you add packs.
+- The three core slots are now a plate under the drone. Tap the drone, or hold a pack over it, to open its core as before.
+- How this is built: [decision 2](docs/adr/0002-draw-drones-in-3d.md).
+
+## 0.14.0 - 2026-12-30
+
+- Each drone can play one card per turn for every pack loaded in it, instead of 2. It draws 4 again, however many packs it has.
+- The hangar shows how many cards a drone plays. Above 4 actions, the battle shows a number instead of a dot for each.
+- Runs in progress switch over, even in the middle of a fight, and offer a fresh start.
+- The screens stay as HTML instead of moving to Blood's interface library:
+  [decision 1](docs/adr/0001-keep-screens-as-html.md).
+
+## 0.13.0 - 2026-12-29
+
+- Each drone draws one card per turn for every pack loaded in it, instead of 4. The hangar shows how many, and Tuning can still
+  fix the number. Runs in progress switch over, and offer a fresh start.
+- The whole game is now written in Blood: rules, screens, tests and simulator. The JavaScript versions are gone, apart from a
+  small script that connects the page. It looks and plays the same.
+- Saves from 0.12 still open.
+
 ## 0.12.0 - 2026-12-28
 
 *Code kept in [b01947d](https://github.com/DaveParr/crucible-alchemy/tree/b01947d8a12b3d347133af320d112a6e34084150)*

@@ -1,0 +1,31 @@
+namespace garbagetron.drones
+
+/// Builds a drone and returns a handle to it: 0 is the base, then fire, air, water and earth. It can be drawn at
+/// once in plain colours, and `drone_paint` adds the wear.
+@export("drone_open")
+pub fn open(kind: u32) -> u64 { std.hot.box_new<Drone>(Drone.new(kind)) }
+
+/// Paints some more of a drone, `dots` at a time. False once it is finished.
+@export("drone_paint")
+pub fn paint(handle: u64, dots: u32) -> bool {
+    let .Some(d) = std.hot.try_box_take<Drone>(handle) else { return false }
+    let more = d.skin.paint(d.model, dots.to_u64())
+    std.hot.box_put<Drone>(handle, move d)
+    more
+}
+
+/// Draws a drone. `pose` is its yaw, tilt, clock, how much is built, and 1 if it stands over ground. See
+/// `Drone.draw` for `out`, `depth` and `solid`, and `Drone.aura` for `glow` and `jets`.
+@export("drone_draw")
+pub fn draw(handle: u64, pose: [f32], width: u32, height: u32, mut out: [u32], mut depth: [f32], mut solid: [u16], mut glow: [u32], mut jets: [f32]) {
+    if pose.len() < 5 { return }
+    let .Some(d) = std.hot.try_box_take<Drone>(handle) else { return }
+    let p = Pose { yaw: pose[0], tilt: pose[1], clock: pose[2], built: pose[3], ground: pose[4] > 0.5 }
+    let w = width.to_u64()
+    let h = height.to_u64()
+    d.draw(p, w, h, mut out, mut depth, mut solid)
+    d.aura(p, w, h, solid, mut glow, mut jets)
+    std.hot.box_put<Drone>(handle, move d)
+}
+
+pub fn main() {}

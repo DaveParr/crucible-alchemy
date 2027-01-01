@@ -1,18 +1,27 @@
 # Garbagetron
 
 Prototype of a deckbuilder where you destroy small card packs to alter other packs, then fight with drones over a run of tougher rounds.
-Original design notes: `docs/design-notes.md`. Treat them as the source of intent.
+Original design notes: `docs/design-notes.md`. Treat them as the source of intent. Decisions are recorded in `docs/adr/`.
 
 ## Commands
 
-- `npm test`: rules tests (Node 20+, no dependencies to install)
-- `npm run sim`: how far whole runs get with different spending plans
-- `npm run bundle`: single-file web version in `dist/garbagetron.html`
-- `python3 test/ui.py`: click-through at phone size (Playwright and Chrome)
+- `npm test`: the tests of the rules and screens, in Blood
+- `npm run build` (`blood/build.sh`): checks, lints, tests, then builds `web/game.js`, `web/models.js` and `dist/garbagetron.html`.
+  `blood/build.sh quick` skips the checks
+- `npm run test:page`: plays the built page by touch at phone size (Node, Playwright and Chromium)
+- `npm run sim -- 3000`: how far whole runs get with different spending plans. Add settings such as `drone=6 hand=4`, `nofuse`,
+  `nopolish`, `plan=5` or `seed=2`
+- `tools/scenery.sh`: paints the backgrounds and textures in `web/art/` again (needs `cwebp`). Only after changing `blood/scenery/` or
+  `blood/drones/sets.blood`
+- `node tools/icon.js`: redraws the launcher icon from the ship's model
 - `android/build-apk.sh`: signed APK in `dist/` on Ubuntu/Debian, no Google downloads
 - `cd android && ./gradlew assembleRelease`: same app through the normal Android toolchain
 
-To play, open `web/index.html` in a browser. There is no build step.
+All but the Android ones need Blood 0.0.26, Clang 16+ and `wasm-ld`. To install Blood, clone
+https://github.com/anomalyco/blood, run `sh tools/install/install.sh --version 0.0.26` in it, and put `~/.blood/bin` on the `PATH`.
+
+To play, open `web/index.html` in a browser. The built game is in Git, so that needs no build. After changing anything in
+`blood/`, build and commit `web/game.js` and `web/models.js` too: the page and the Android app only see what was built.
 
 ## Commits
 
@@ -20,13 +29,32 @@ Use [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/): `typ
 
 ## Layout
 
-- `web/engine.js`: all rules, no DOM. Browser globals, also exported for Node.
-- `web/ui.js`: one state object `S`, redrawn in full after each action. `act` maps `data-a` attributes to actions.
-  - Preparing happens in the hangar, one scene with a camera. `S.h.focus` is home, circle, bench or core, and CSS moves the
-    camera. `S.h.alt`, `stg`, `plug` and `cor` are packs placed in a spot. Nothing burns until that spot's button is pressed.
-  - `drop(id, to)` handles both dragging and tapping. The page is never redrawn during a drag, because removing the touched
-    element ends the touch.
-- `web/style.css`, `web/fonts/`: look and bundled fonts.
+The game is written in [Blood](https://github.com/anomalyco/blood), a pre-alpha language, and runs as WebAssembly.
+
+- `blood/rules/`: every rule. Chance comes in through the `Dice` service, so tests can replay a run.
+- `blood/screens/`: everything the player sees and does.
+  - `game.blood`: `Game` is all the game remembers, and also the saved game. `Game.act` maps each button's `data-a` to a move.
+    `Game.drop` handles both dragging and tapping. Preparing happens in the hangar, one scene with a camera: `h.focus` is home,
+    circle, bench or core. `h.alt`, `stg`, `plug` and `cor` are packs placed in a spot. Nothing burns until its button is pressed.
+  - `hangar.blood` and `battle.blood`: write each screen as HTML, in full after each move. `art.blood` has the drawings.
+- `blood/web/`: the module's entry points. The page sends an event in JSON and gets back the next screen and the save.
+- `blood/drones/`: the drones and ships in 3D, as a second WebAssembly module that knows nothing about the game.
+  - `shapes.blood` has the five drones and `ships.blood` the factions' ships and yours. `FLAGSHIP` and `POLISHED` are added to a
+    ship's number. `sets.blood` has the hangar and the scrapyard, which aren't in the module. All are built from the pieces in `model.blood`. A drone's solids are built in order, which is also the order
+    the workbench fills them in. `finish.blood` has each one's palette and wear.
+  - `skin.blood` paints every face once, a few at a time. `view.blood` is a software renderer: it only needs the painted dots.
+  - `aura.glsl` is the shader for the aura and thrust. It gets the picture, its depth, a blurred outline and where the jets are.
+- `blood/scenery/`: a native program that paints the pictures that never change: both sets, and tiles of steel, wear and card.
+- `blood/sim/`: the balance simulator, a native program.
+- `web/page.js`: connects the page to the game. A browser can't start WebAssembly, touch the page or keep a save without some. It knows no
+  rules and draws no screens: it passes on taps and keys, moves what is being dragged, animates cards and stores the save.
+  The page is never redrawn during a drag, because removing the touched element ends the touch.
+- `web/drones.js`: draws a drone or ship on every `<canvas data-drone>` a screen contains, 30 times a second, or once if
+  its spot starts with `icon`. It keeps the canvases between
+  screens, and lowers their resolution if the device can't keep up.
+- `web/game.js`, `web/models.js`: built from `blood/`. Don't edit them.
+- `web/style.css`, `web/fonts/`, `web/art/`: look, bundled fonts and painted pictures. Layout comes first in the style sheet, and what
+  things are made of is in the section "worn metal, tins and card".
 - `android/`: a WebView wrapper that ships `web/` as its assets.
 
 ## Rules
@@ -48,10 +76,13 @@ A pack can be loaded into a drone, where it stays and is reusable, or burned for
 
 Each drone has its own deck, made of the packs loaded in it, and needs 10 cards to fly. Cards from packs that match its
 affinity count double, so a specialised drone can fly on one untouched pack. Extra packs are allowed. Each turn every
-drone draws 4 of its cards and plays 2.
+drone draws 4 cards and can play one for each pack loaded in it. `plays: 0` in the settings means one per pack, and any
+other number fixes it.
 Affinity gives matching cards +50% value, unless the opponent has that element.
 A burn is refused if it would leave too few cards to fly any drone.
 Drones can't be lost. The run ends when the ship's hull reaches 0.
+
+The designer chose the play limit in place of 0.13's rule, which was to draw one card per pack and play 2.
 
 ### Fusions
 
@@ -93,7 +124,7 @@ polished one gives a choice of two common discoveries, or 2 extra packs once the
 After the first boss, enemies are 10% stronger but grow at half speed (`FUSED`, `EASE`).
 
 **Decided by the designer:** the four uses for a pack, 3 packs for affinity, 5 for the first new drone and more for each one after, 1 drone and 3 packs at the
-start, 2 packs per win, minimum packs per drone that falls over time, Fire and Air roles.
+start, 2 packs per win, minimum packs per drone that falls over time, one card played per loaded pack, Fire and Air roles.
 
 Also theirs: improvising fuses two cards mid-battle, reinforcing needs a Spare Parts card, failed fusions lose both cards,
 and marks limit which cards can fuse. Fusing sits behind a mid-game boss, improvising unlocks discoveries, and everything
@@ -108,25 +139,28 @@ pack's range, instead of always adding, was their idea too.
 **Interpretations by Claude, check with the designer:** drone costs are counted in packs; affinity by majority; each drone
 draws and plays only its own cards; hull repairs fully; runs are endless; polished enemies are optional and start in act 2.
 
-**Placeholders Claude made up:** Water and Earth roles, card effects and numbers, cards drawn and played, the match
+**Placeholders Claude made up:** Water and Earth roles, card effects and numbers, cards drawn, the match
 bonus, the opponents and how they scale, all names and art.
 
-## Balance so far (2,000 runs per plan, simple greedy player that always fights polished enemies)
+## Balance so far (3,000 runs per plan, simple greedy player that always fights polished enemies)
 
-Measured on v0.9, when a new drone cost 10 packs. At 5 packs, 3,000 runs saving for a drone first averaged 12.1 wins and beat
-the first boss 81% of the time. Making that boss tougher is an open question for the designer.
+| Plan | Average wins | Beat first boss | More wins after it | In 0.13 | In 0.12 |
+| --- | --- | --- | --- | --- | --- |
+| Load every pack | 5.2 | 76% | 1.9 | 3.3 | 2.7 |
+| Load the best, burn nothing | 3.6 | 14% | 4.9 | 1.8 | 3.1 |
+| Upgrade packs | 12.2 | 78% | 11.0 | 2.9 | 4.2 |
+| Affinity, then upgrades | 7.1 | 44% | 9.6 | 1.8 | 4.6 |
+| Affinity, then load all | 5.5 | 79% | 2.4 | 2.5 | 2.9 |
+| Save for a second drone | 24.4 | 82% | 25.6 | 5.2 | 12.1 |
+| All drones, then share out | 23.8 | 82% | 24.8 | 5.1 | 12.7 |
 
-| Plan | Average wins | Beat first boss | More wins after it |
-| --- | --- | --- | --- |
-| Load every pack | 2.6 | 1% | 0.4 |
-| Load the best, burn nothing | 3.1 | 14% | 1.9 |
-| Upgrade packs | 4.0 | 36% | 2.4 |
-| Affinity, then upgrades | 4.7 | 42% | 3.9 |
-| Save for a second drone | 3.3 | 14% | 3.3 |
-
+- Playing by pack made the game much easier for every plan, because a new run now plays 3 cards a turn instead of 2. Runs stop
+  at 39 wins in the simulator, so the drone plans would go even further. Enemies haven't been adjusted. That is a question for
+  the designer. Saving for a second drone wins 11.7 with `foe=115` and 2.6 with `foe=130` (600 runs each).
+- A drone still draws 4 cards, so a fifth pack adds an action it can only use after Recycle draws more.
 - One pack can no longer be upgraded forever. When Earth always added 2, 40 spare packs took a pack's average card from
   about 3.5 to 20. Regenerating the range caps that near 9 by itself, and near 7 with risky repeats.
-- Always fighting polished enemies costs this player a little. Compare with `npm run sim -- 1500 nopolish`.
+- Always fighting polished enemies costs this player a little. Compare with `npm run sim -- 3000 nopolish`.
 - The player picks discoveries at random, never uses Re-etch or Transplant, only uses Earth on packs with a maximum of 9
   or less, and won't take more than a 26% risk.
 
@@ -135,6 +169,16 @@ the first boss 81% of the time. Making that boss tougher is an open question for
 - It should feel like a game, not a set of menus. Drag packs instead of using pop-ups.
 - One hangar: the drone in front, the alchemy circle and a workbench behind it, each brought into focus by tapping it or by
   holding a pack over it. The workbench takes packs as power and builds the new drone piece by piece. Not a forge.
+- Drones look worn and used, like machines that have done work. They aren't creatures and have no faces. The base is plain, with
+  the only propeller. Fire flies on rockets, air under a gas bag, water on jets and earth on magnetic stones. The shapes, paint,
+  propulsion and auras were approved. Which structure goes with which element was Claude's choice.
+- Tried but not in the game: two more structures (a flying crane and one made of odd parts), and three sets of ornament (yard
+  stencils, keepsakes and alchemist's fittings) that fit any drone.
+- Everything else has the same worn look, at the designer's request: "redo enemies" and "the whole ui". The materials are Claude's
+  choice: painted steel for surfaces, tins for packs, job tickets for cards, enamel signs, and a screen for the ship's words.
+  Paint wears at the edges and never under words.
+- The three factions fly ships built from their one element, with flagships and polished versions. Yours is patched together
+  from parts of everything. Their designs are Claude's and wait for the designer's view.
 - Marks, fusions and discoveries stay hidden until the first boss is beaten.
 - Mock-ups are in the Claude design "Garbagetron layout options". Its battle screen, where you drag cards to play them or
   onto each other to fuse, was built in v0.10.
@@ -156,9 +200,18 @@ the first boss 81% of the time. Making that boss tougher is an open question for
 
 ## Watch out for
 
-- `test/ui.py` was last updated for v0.9. The battle screen and tapping a pack changed in v0.10, so expect it to need updating.
-- Raise `RULES` in `web/engine.js` whenever a rule changes. Runs begun under an older number then offer a fresh start.
-- Saves are in localStorage under `packlab5`. If the shape of `S` changes, change `KEY` in `web/ui.js` or convert old saves.
+- Blood has no backward compatibility before 1.0, so `blood/workspace.blood` pins 0.0.26. Upgrading may mean changing code.
+- The screens are HTML and CSS written by Blood. The designer decided against Blood's own interface library, `ui`, after a trial:
+  see `docs/adr/0001-keep-screens-as-html.md`.
+- The build turns WebAssembly's SIMD instructions off, because older Android web views can't run them.
+- If the module crashes, the page goes back to the last save.
+- The drones' module has its own `Point` and `Place` instead of Blood's `math` package, which isn't part of the install.
+- The page puts packs, power cells and words exactly over the painted circle and workbench. If either moves in `sets.blood`, move it in
+  `style.css` too. A test checks their middles.
+- The JavaScript rules and screens are in Git up to `cc0f424`. The Blood version was compared with them screen by screen before they went.
+- Raise `RULES` in `blood/rules/data.blood` whenever a rule changes. Runs begun under an older number then offer a fresh start.
+- Saves are in localStorage under `packlab6`. New fields in `Game` need a default, so that older saves still open. `resume` in
+  `game.blood` converts saves from the JavaScript versions, `packlab5` and `packlab5-blood`. They are left where they were.
 - The version number is in `package.json`, `android/app/build.gradle` and `android/build-apk.sh`. Raise all three for each
   release, add it to `CHANGELOG.md` and tag the commit.
 - `android/test-key.jks` (password `android`) is a throwaway and is not in Git. Copy it into `android/` before building.

@@ -1,0 +1,74 @@
+namespace garbagetron.drones
+
+/// A point or direction. y is up, and z towards you.
+@derive(Copy, Eq, Show)
+pub struct Point {
+    pub x: f32
+    pub y: f32
+    pub z: f32
+}
+
+pub const ORIGIN: Point = Point { x: 0.0, y: 0.0, z: 0.0 }
+pub const UP: Point = Point { x: 0.0, y: 1.0, z: 0.0 }
+pub const FRONT: Point = Point { x: 0.0, y: 0.0, z: 1.0 }
+
+pub fn Point.new(x: f32, y: f32, z: f32) -> Point { Point { x, y, z } }
+pub fn Point.splat(v: f32) -> Point { Point { x: v, y: v, z: v } }
+
+@inline
+pub fn Point.add(a: Point, b: Point) -> Point { Point { x: a.x + b.x, y: a.y + b.y, z: a.z + b.z } }
+@inline
+pub fn Point.sub(a: Point, b: Point) -> Point { Point { x: a.x - b.x, y: a.y - b.y, z: a.z - b.z } }
+@inline
+pub fn Point.scale(a: Point, k: f32) -> Point { Point { x: a.x * k, y: a.y * k, z: a.z * k } }
+@inline
+pub fn Point.dot(a: Point, b: Point) -> f32 { a.x * b.x + a.y * b.y + a.z * b.z }
+pub fn Point.cross(a: Point, b: Point) -> Point { Point { x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x } }
+pub fn Point.neg(a: Point) -> Point { a.scale(-1.0) }
+pub fn Point.abs(a: Point) -> Point { Point { x: a.x.abs(), y: a.y.abs(), z: a.z.abs() } }
+pub fn Point.length_sq(a: Point) -> f32 { a.dot(a) }
+pub fn Point.length(a: Point) -> f32 { a.dot(a).sqrt() }
+pub fn Point.lerp(a: Point, b: Point, t: f32) -> Point { a.add(b.sub(a).scale(t)) }
+
+/// The same direction with a length of 1, or nothing if it has none.
+pub fn Point.normalize_or_zero(a: Point) -> Point {
+    let long = a.length()
+    if long > 0.0000001 { a.scale(1.0 / long) } else { ORIGIN }
+}
+
+/// Where something is and which way it is turned: its own three directions, and its middle.
+@derive(Copy)
+pub struct Place {
+    pub right: Point
+    pub up: Point
+    pub ahead: Point
+    pub at: Point
+}
+
+/// Where a model's own middle is.
+pub const ORIGIN_PLACE: Place = Place { right: Point { x: 1.0, y: 0.0, z: 0.0 }, up: Point { x: 0.0, y: 1.0, z: 0.0 }, ahead: Point { x: 0.0, y: 0.0, z: 1.0 }, at: Point { x: 0.0, y: 0.0, z: 0.0 } }
+
+pub fn Place.from_translation(at: Point) -> Place { Place { right: Point.new(1.0, 0.0, 0.0), up: UP, ahead: FRONT, at } }
+
+pub fn Place.from_rotation_x(a: f32) -> Place {
+    Place { right: Point.new(1.0, 0.0, 0.0), up: Point.new(0.0, a.cos(), a.sin()), ahead: Point.new(0.0, -a.sin(), a.cos()), at: ORIGIN }
+}
+
+pub fn Place.from_rotation_y(a: f32) -> Place {
+    Place { right: Point.new(a.cos(), 0.0, -a.sin()), up: UP, ahead: Point.new(a.sin(), 0.0, a.cos()), at: ORIGIN }
+}
+
+pub fn Place.from_rotation_z(a: f32) -> Place {
+    Place { right: Point.new(a.cos(), a.sin(), 0.0), up: Point.new(-a.sin(), a.cos(), 0.0), ahead: FRONT, at: ORIGIN }
+}
+
+/// Turns a direction.
+@inline
+pub fn Place.turn(p: Place, v: Point) -> Point { p.right.scale(v.x).add(p.up.scale(v.y)).add(p.ahead.scale(v.z)) }
+
+/// Where a point of the thing placed ends up.
+@inline
+pub fn Place.point(p: Place, v: Point) -> Point { p.turn(v).add(p.at) }
+
+/// First `b`, then `a`.
+pub fn Place.mul(a: Place, b: Place) -> Place { Place { right: a.turn(b.right), up: a.turn(b.up), ahead: a.turn(b.ahead), at: a.point(b.at) } }

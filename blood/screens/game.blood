@@ -71,6 +71,9 @@ pub struct Game {
     hover: bool = false
     /// The page should go back to its top.
     top: bool = false
+    /// What has happened in this run, and in the one before it. See `runlog.blood`.
+    log: Vec<str> = []
+    past: Vec<str> = []
 }
 
 /// Somewhere a pack can be put.
@@ -97,7 +100,9 @@ pub fn place(name: str) -> Place {
 pub const SHUT: str = "The alchemy circle opens after your first win"
 
 pub fn fresh(o: garbagetron.Settings, best: u64) -> Game needs { garbagetron.Dice } {
-    Game { halved: true, r: garbagetron.new_run(o), best }
+    let s = Game { halved: true, r: garbagetron.new_run(o), best }
+    s.start_log(false)
+    s
 }
 
 /// Carries on a saved game, or starts a new one if there is nothing to carry on. Saves from the
@@ -143,6 +148,7 @@ pub fn resume(text: str) -> Game needs { garbagetron.Dice } {
     s.sel = keep(known, s.sel)
     if s.moving is .Some(m) { if !known.contains(m.id) { s.moving = .None } }
     if s.h.pad >= s.r.drones.len() { s.h.pad = 0 }
+    if s.log.len() == 0 { s.start_log(true) }
     s
 }
 
@@ -279,7 +285,10 @@ priv fn Game.tap(mut s: Game, id: u64) {
         s.moving = .None
         let name = s.card_title(m)
         if s.r.move_fusion(m.id, m.i, id) {
-            if s.pack(.Some(id)) is .Some(p) { s.notice = "$name is now in ${full(p)}" }
+            if s.pack(.Some(id)) is .Some(p) {
+                s.notice = "$name is now in ${full(p)}"
+                s.note("Transplant: ${s.notice}")
+            }
         }
         return
     }
@@ -353,11 +362,14 @@ priv fn Game.transmute(mut s: Game) needs { garbagetron.Dice } {
     let .Some(m) = s.mix() else { return }
     let burn = s.r.burn_on_pack(m.b.id, m.a.id)
     if burn == .Refused { return }
+    s.note("Burns ${drive(m.b)}")
+    s.note("  into ${drive(m.a)}, at ${chance(m.risk)} risk")
     s.h.stg = .None
     if burn == .Lost {
         s.h.alt = .None
         s.fx = "boom"
         s.notice = "It blew up. You lost ${full(m.b)} and ${full(m.a)}"
+        s.note("  ${s.notice}")
         return
     }
     let .Some(now) = s.pack(.Some(m.a.id)) else { return }
@@ -368,11 +380,14 @@ priv fn Game.transmute(mut s: Game) needs { garbagetron.Dice } {
         .Water => "New effects. Tap the drive in the hangar to see them"
         .Earth => if now.max == m.a.max { "The maximum stayed at ${now.max}" } else { "The maximum went from ${m.a.max} to ${now.max}" }
     }
+    s.note("  Now ${drive(now)}")
 }
 
 priv fn Game.etch(mut s: Game) needs { garbagetron.Dice } {
     let .Some(m) = s.mix() else { return }
     if !s.r.burn_for_marks(m.b.id, m.a.id) { return }
+    s.note("Re-etch: burns ${drive(m.b)}")
+    if s.pack(.Some(m.a.id)) is .Some(now) { s.note("  Now ${drive(now)}") }
     s.h.stg = .None
     s.fx = "glow"
     s.notice = "New marks. Tap the drive in the hangar to see them"
@@ -416,7 +431,7 @@ pub fn Game.playable(s: Game, i: u64) -> bool {
 
 /// Something done in the fight.
 @derive(Copy)
-priv enum Deed {
+pub enum Deed {
     Play { i: u64 }
     Join { a: u64, b: u64 }
     Jig
@@ -425,25 +440,41 @@ priv enum Deed {
 
 /// Does it, then notes who was hit and settles the fight if that ended it.
 priv fn Game.during(mut s: Game, deed: Deed) needs { garbagetron.Dice } {
+    if !s.fighting() { return }
     let .Some(g) = std.mem.replace(mut s.g, .None) else { return }
     let unit = s.unit
     let foe = g.foe.hp
     let me = g.me.hp
-    match deed {
+    let what = told(g, unit, deed)
+    let was = if unit < g.units.len() { g.units[unit].hand.len() } else { 0 }
+    let done = match deed {
         .Play(i) => {
             let fused = unit < g.units.len() && i < g.units[unit].hand.len() && g.units[unit].hand[i].bits.len() > 0
-            if g.play(unit, i) && fused && s.coach == 2 { s.coach = 3 }
+            let ok = g.play(unit, i)
+            if ok && fused && s.coach == 2 { s.coach = 3 }
+            ok
         }
         .Join { a, b } => if unit < g.units.len() {
             match joins(g, g.units[unit], a, b) {
-                .Some(.Fuse(_)) => if g.improvise(unit, a, b) && s.coach == 1 { s.coach = 2 }
-                .Some(.Fix(i)) => { let _ = g.reinforce(unit, i) }
-                .None => {}
+                .Some(.Fuse(_)) => {
+                    let ok = g.improvise(unit, a, b)
+                    if ok && s.coach == 1 { s.coach = 2 }
+                    ok
+                }
+                .Some(.Fix(i)) => g.reinforce(unit, i)
+                .None => false
             }
+        } else {
+            false
         }
-        .Jig => { let _ = g.use_jig(unit) }
-        .End => g.end_turn()
+        .Jig => g.use_jig(unit)
+        .End => {
+            let ok = g.over == garbagetron.GOING
+            g.end_turn()
+            ok
+        }
     }
+    if done { s.note_deed(g, unit, deed, what, was) }
     s.calm()
     s.hf = g.foe.hp < foe
     s.hm = g.me.hp < me
@@ -462,7 +493,10 @@ priv fn Game.settle(mut s: Game) needs { garbagetron.Dice } {
     if g.over == garbagetron.WIN {
         let won = s.r.win_round(g.fusions)
         s.news = won.packs.clone()
+        s.note_win(g, won)
         s.won = .Some(move won)
+    } else {
+        s.note_loss(g)
     }
     s.g = .Some(move g)
     s.best = std.num.max(s.best, s.r.round - 1)
@@ -519,9 +553,16 @@ priv fn Game.launch(mut s: Game) needs { garbagetron.Dice } {
     s.news = []
     s.unit = 0
     s.seats = Seats {}
-    s.g = .Some(s.first_hand())
+    let g = s.first_hand()
+    s.note_launch(g)
+    s.g = .Some(move g)
     s.calm()
     s.top = true
+}
+
+priv fn Game.take(mut s: Game, d: garbagetron.Discovery) needs { garbagetron.Dice } {
+    let offer: Vec<str> = [x.name() for x in s.r.offer]
+    if s.r.discover(d) { s.note("Chose ${d.name()}, from ${std.text.join(offer, " or ")}") }
 }
 
 priv fn Game.next(mut s: Game) {
@@ -584,7 +625,10 @@ pub fn Game.act(mut s: Game, button: str) needs { garbagetron.Dice } {
         "fresh" => {
             let hover = s.hover
             let seen = s.seen.clone()
+            // A run that never launched isn't worth keeping
+            let past = if s.g.is_some() || s.r.round > 1 { s.log.clone() } else { s.past.clone() }
             s = fresh(s.r.o, s.best)
+            s.past = move past
             s.hover = hover
             s.seen = move seen
             s.top = true
@@ -614,7 +658,7 @@ pub fn Game.act(mut s: Game, button: str) needs { garbagetron.Dice } {
         "jig" => s.during(.Jig)
         "end" => s.during(.End)
         "weld" => s.weld(i)
-        "take" => if i < garbagetron.DISCOVERIES.len() { let _ = s.r.discover(garbagetron.DISCOVERIES[i]) }
+        "take" => if i < garbagetron.DISCOVERIES.len() { s.take(garbagetron.DISCOVERIES[i]) }
         "next" => s.next()
         _ => {}
     }

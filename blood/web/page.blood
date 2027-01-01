@@ -46,6 +46,8 @@ pub struct Reply {
     swipe: bool = false
     /// The pack that is open.
     open: Option<u64> = .None
+    /// The log of a run, for the page to hand over as a file.
+    share: str = ""
     error: str = ""
 }
 
@@ -104,6 +106,7 @@ pub fn answer(mut s: garbagetron.screens.Game, e: Event) -> Reply needs { garbag
             s.hold(garbagetron.screens.place(e.to))
             return Reply { text: s.tell(e.id ?? 0, garbagetron.screens.place(e.to)) }
         }
+        "press" => if e.name.starts_with("share:") { return Reply { share: s.report(e.name == "share:1") } }
         _ => {}
     }
     if happen(mut s, e) { show(mut s) } else { Reply {} }

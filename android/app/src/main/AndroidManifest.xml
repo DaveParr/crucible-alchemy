@@ -9,5 +9,8 @@
         <category android:name="android.intent.category.LAUNCHER"/>
       </intent-filter>
     </activity>
+    <!-- Lets the app you share a run with read that one file -->
+    <provider android:name="com.garbagetron.packlab.RunFile" android:authorities="com.garbagetron.packlab.run"
+        android:exported="false" android:grantUriPermissions="true"/>
   </application>
 </manifest>

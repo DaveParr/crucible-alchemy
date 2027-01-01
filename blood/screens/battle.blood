@@ -285,7 +285,7 @@ priv fn Game.over_html(s: Game, g: garbagetron.Fight) -> str {
     let r = s.r.clone()
     let title = "Your ship is scrap"
     let body = ""
-    let next = "<div>${button("fresh", "New run", "go")}</div>"
+    let next = "<div class='row acts'>${button("fresh", "New run", "go")}${button("share:0", "Share run", "")}</div>"
     if s.won is .Some(w) {
         title = "${g.foe.n} is scrap"
         body = s.spoils(w)

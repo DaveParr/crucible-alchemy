@@ -482,6 +482,7 @@ priv fn Game.menu_panel(s: Game) -> str {
     } else {
         button("ask", "New run", "")
     }
+    let last = if s.past.len() > 0 { button("share:1", "Share last run", "") } else { "" }
     let options = ""
     for t in TUNING {
         let now = setting(r.o, t.key)
@@ -496,7 +497,7 @@ priv fn Game.menu_panel(s: Game) -> str {
     panel(
         "Menu",
         "Round ${r.round}, act ${r.act()}",
-        "<p>$best</p>$finds$how<h3 class='gap'>Fusion symbols</h3>${recipes()}<h3 class='gap'>Drive curves</h3><div class='shapes'>$curves</div><p class='small'>Low runes on the left, high on the right. The taller the shape, the more likely those numbers are.</p><h3 class='gap'>Run</h3><div class='row acts'>$again</div><details ${if s.tune { "open" } else { "" }}><summary>Tuning</summary><div class='opts'>$options</div></details>",
+        "<p>$best</p>$finds$how<h3 class='gap'>Fusion symbols</h3>${recipes()}<h3 class='gap'>Drive curves</h3><div class='shapes'>$curves</div><p class='small'>Low runes on the left, high on the right. The taller the shape, the more likely those numbers are.</p><h3 class='gap'>Run</h3><p class='small soft'>Sharing makes a text file of every turn. It stays on this device until you choose where to send it.</p><div class='row acts'>${button("share:0", "Share run", "")}$last$again</div><details ${if s.tune { "open" } else { "" }}><summary>Tuning</summary><div class='opts'>$options</div></details>",
     )
 }
 
@@ -547,6 +548,7 @@ priv fn setting(o: garbagetron.Settings, key: str) -> u64 {
 
 /// Changes a setting for the rest of the run.
 pub fn Game.set(mut s: Game, key: str, v: u64) {
+    s.note("Setting changed: $key to $v")
     match key {
         "drone" => s.r.o.drone = v
         "network" => s.r.o.network = v

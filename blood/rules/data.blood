@@ -52,7 +52,7 @@ pub fn Effect.text(fx: Effect, v: i64) -> str {
         .Overload => "Deal ${2 * v} damage, lose 3 hull"
         .Corrode => "Add ${h + 1} corrosion"
         .Jam => "Next enemy attack is ${v + 2} weaker"
-        .Expose => "Your next damage card deals ${v + 3} more"
+        .Expose => "Your next damage rune deals ${v + 3} more"
         .Repair => "Restore ${v + 1} hull"
         .Siphon => "Deal ${h + 1} damage, restore $h hull"
         .Recycle => "Gain ${h + 1} shield, draw 2"

@@ -1,0 +1,163 @@
+namespace garbagetron.screens
+
+// The log of a run, for sharing with whoever works on the game. It is kept in the save as plain lines and only leaves
+// the device when the player presses a Share button. It uses the names on the screen: drives, runes and bindrunes.
+
+/// A rune: its number, what it does, its mark and its element. A bindrune shows the numbers of both its effects.
+priv fn rune(c: garbagetron.Card) -> str {
+    if c.spare { return "Spare Parts" }
+    let out = "${c.v} ${c.title()}"
+    if c.mark is .Some(m) { out.push(" ${lower(garbagetron.bare(m))}") }
+    if c.bits.len() > 0 {
+        let parts: Vec<str> = ["${b.v}" for b in c.bits]
+        out.push(" (${std.text.join(parts, "+")}${if c.solid { ", kept" } else { "" }})")
+    }
+    if c.el is .Some(el) { out.push(" ${garbagetron.bare(el)}") }
+    out
+}
+
+priv fn runes(cards: [garbagetron.Card]) -> str {
+    let out: Vec<str> = [rune(c) for c in cards]
+    if out.len() > 0 { std.text.join(out, "; ") } else { "nothing" }
+}
+
+priv fn drive(p: garbagetron.Pack) -> str {
+    "${full(p)} (${garbagetron.bare(p.el)}, ${garbagetron.bare(p.dist)} ${p.min} to ${p.max}): ${runes(p.cards)}"
+}
+
+/// Both sides' hull and whatever is on them.
+priv fn standing(g: garbagetron.Fight) -> str {
+    let m = g.me
+    let theirs = stats([(g.foe.sh, "shield"), (g.foe.cor, "corrosion"), (g.foe.jam, "jam")])
+    let ours = stats([(m.sh, "shield"), (m.spikes, "spikes"), (m.expose, "expose"), (m.leak, "leak")])
+    "[You ${m.hp}/${m.max}${if ours.len() > 0 { ", $ours" } else { "" }}. Enemy ${g.foe.hp}/${g.foe.max}${if theirs.len() > 0 { ", $theirs" } else { "" }}]"
+}
+
+/// The most lines a log keeps, about 100 rounds, so that the save always fits where the page stores it.
+const MOST_LINES: u64 = 8000
+
+pub fn Game.note(mut s: Game, move line: str) {
+    if s.log.len() >= MOST_LINES {
+        let later = s.log.slice(MOST_LINES / 2, s.log.len())
+        s.log = ["Earlier turns were left out to save room."]
+        for x in later { s.log.push(x.clone()) }
+    }
+    s.log.push(move line)
+}
+
+/// Starts the log. `partway`: the run began before the game kept one.
+pub fn Game.start_log(mut s: Game, partway: bool) {
+    s.log = []
+    s.note("Rules ${s.r.rules}. Settings: ${std.json.encode(s.r.o)}")
+    if !partway { return }
+    s.note("This run began before the game kept a log, so what came before is missing.")
+    if s.g is .Some(g) { if g.over == garbagetron.GOING { s.note_launch(g) } }
+}
+
+/// Every drone and drive, the workbench and the round.
+priv fn Game.note_fleet(mut s: Game) {
+    let r = s.r.clone()
+    let foe = r.opponent()
+    s.note("")
+    s.note("== Round ${r.round}: ${foe.n}, ${foe.hp} hull ==")
+    if r.rare.is_some() { s.note(if r.hard { "Chose the polished opponent." } else { "Turned down a polished opponent." }) }
+    for i in 0..r.drones.len() {
+        let d = r.drones[i].clone()
+        let aff = if d.aff is .Some(el) { "${garbagetron.bare(el)} affinity" } else { "no affinity" }
+        let core: Vec<str> = [garbagetron.bare(el) for el in d.charge]
+        s.note("${drone_name(i)}: $aff, core ${if core.len() > 0 { std.text.join(core, " ") } else { "empty" }}, ${plural(r.acts(i), "action")}${if r.ready(i) { "" } else { ", can't fly" }}")
+        for p in loaded(r, i) { s.note("  ${drive(p)}") }
+    }
+    for p in r.packs { if p.at.is_none() { s.note("On the shelf: ${drive(p)}") } }
+    if r.drones.len() < garbagetron.MAX_DRONES { s.note("Workbench: ${r.fund} of ${r.drone_cost()} Spare Parts") }
+    if r.found.len() > 0 {
+        let found: Vec<str> = [d.name() for d in r.found]
+        s.note("Discoveries: ${std.text.join(found, ", ")}")
+    }
+}
+
+/// The start of a turn: what the enemy will do, and every hand.
+pub fn Game.note_turn(mut s: Game, g: garbagetron.Fight) {
+    s.note("Turn ${g.turn}. Enemy: ${intent(g)}. ${standing(g)}")
+    for u in g.units { s.note("  ${drone_name(u.di)} holds: ${runes(u.hand)}") }
+}
+
+pub fn Game.note_launch(mut s: Game, g: garbagetron.Fight) {
+    s.note_fleet()
+    s.note_turn(g)
+}
+
+/// What a move in a fight is, before it is made.
+pub fn told(g: garbagetron.Fight, unit: u64, deed: Deed) -> str {
+    if unit >= g.units.len() { return "" }
+    let u = g.units[unit].clone()
+    let who = drone_name(u.di)
+    match deed {
+        .Play(i) => if i < u.hand.len() { "$who plays ${rune(u.hand[i])}" } else { "" }
+        .Join { a, b } => match joins(g, u, a, b) {
+            .Some(.Fuse(c)) => "$who fuses ${rune(u.hand[a])} + ${rune(u.hand[b])} into ${rune(c)}"
+            .Some(.Fix(i)) => "$who uses Spare Parts to keep ${rune(u.hand[i])}"
+            .None => ""
+        }
+        .Jig => "$who uses the jig"
+        .End => {
+            let left: u64 = 0
+            for x in g.units { left += x.plays }
+            "Ends the turn with ${plural(left, "action")} left"
+        }
+    }
+}
+
+/// Logs a move once it is made. `was`: how many cards the hand held before it.
+pub fn Game.note_deed(mut s: Game, g: garbagetron.Fight, unit: u64, deed: Deed, what: str, was: u64) {
+    match deed {
+        .Play(_) => {
+            s.note("  $what. ${g.log} ${standing(g)}")
+            // The played card left the hand, and any it drew were added at the end
+            let hand = g.units[unit].hand.clone()
+            if hand.len() >= was { s.note("    Draws: ${runes(hand[was - 1..])}") }
+        }
+        .Join { .. } => s.note("  $what.")
+        .Jig => s.note("  $what and holds: ${runes(g.units[unit].hand)}")
+        .End => {
+            s.note("  $what. ${g.log} ${standing(g)}")
+            if g.over == garbagetron.GOING { s.note_turn(g) }
+        }
+    }
+}
+
+pub fn Game.note_win(mut s: Game, g: garbagetron.Fight, w: garbagetron.Winnings) {
+    s.note("Won in ${plural(g.turn, "turn")} with ${g.me.hp} of ${g.me.max} hull left.")
+    for k in w.kept { s.note("  Keeps ${k.name}") }
+    if w.lost > 0 { s.note("  ${plural(w.lost, "rune")} gone with bindrunes that weren't kept") }
+    if w.back > 0 { s.note("  ${plural(w.back, "rune")} back from bindrunes that came apart") }
+    if w.parts > 0 { s.note("  ${plural(w.parts, "Spare Part")} to the workbench") }
+    for i in w.built { s.note("  ${drone_name(i)} is built") }
+    for i in w.attuned { if s.r.drones[i].aff is .Some(el) { s.note("  ${drone_name(i)} gets ${garbagetron.bare(el)} affinity") } }
+    if w.prize is .Some(d) { s.note("  Finds ${d.name()}") }
+    for id in w.packs { if s.pack(.Some(id)) is .Some(p) { s.note("  Salvages ${drive(p)}") } }
+}
+
+pub fn Game.note_loss(mut s: Game, g: garbagetron.Fight) {
+    s.note("Lost in turn ${g.turn}. The run ends in round ${s.r.round}, with ${plural(s.r.round - 1, "win")}.")
+}
+
+/// The text a Share button hands over: this run, or the one before it.
+pub fn Game.report(s: Game, last: bool) -> str {
+    let out: Vec<str> = ["Garbagetron run log", "A rune reads: number, effect, mark, element.", ""]
+    for line in if last { s.past } else { s.log } { out.push(line.clone()) }
+    if !last {
+        // Where the run stands, in the same words, without adding it to the log
+        if s.g.is_none() {
+            let now = Game { r: s.r.clone() }
+            now.note_fleet()
+            out.push("")
+            out.push("Shared from the hangar, before this round:")
+            for line in now.log { out.push(line.clone()) }
+        } else if s.fighting() {
+            out.push("Shared during this fight.")
+        }
+    }
+    out.push("")
+    std.text.join(out, "\n")
+}

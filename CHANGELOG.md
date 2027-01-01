@@ -6,6 +6,14 @@ history was reconstructed on 2026-12-29 from that chat and the files that surviv
 **Code kept** means the linked commit holds the files for that version. **Notes only** means the code for that version was
 overwritten by later ones and could not be recovered. Its changes are in the next version whose code was kept.
 
+## 0.18.0 - 2027-01-01
+
+- The game keeps a log of your run: every hand, what you played and fused, what the enemy did, how each fight ended, and what you
+  burned in between.
+- **Share run**, in the menu and after a loss, hands you the log as a text file to send wherever you like. Nothing leaves the device
+  until then. The run before this one can be shared too.
+- A run from 0.17 carries on, and its log starts from there. The rules haven't changed.
+
 ## 0.17.0 - 2027-01-01
 
 - Fusing comes first. You can fuse from round 1, instead of after the first boss.

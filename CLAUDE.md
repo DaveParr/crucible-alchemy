@@ -38,6 +38,8 @@ The game is written in [Blood](https://github.com/anomalyco/blood), a pre-alpha 
     circle, bench or core. `h.alt` and `stg` are the packs in the circle. Nothing burns until its button is pressed.
   - `lessons.blood`: the fusing tutorial (`coach`, steps 1 to 3) and the explanation shown once as each other mechanic comes up.
     `seen` lists those read, across runs. They stay in the menu.
+  - `runlog.blood`: the log of a run, as lines of text in the save (`log`, and `past` for the run before). `Game.during` logs every move
+    in a fight, so a new kind of move needs words in `told`. Share buttons are named `share:0` and `share:1`.
   - `hangar.blood` and `battle.blood`: write each screen as HTML, in full after each move. `art.blood` has the drawings.
 - `blood/web/`: the module's entry points. The page sends an event in JSON and gets back the next screen and the save.
 - `blood/drones/`: the drones and ships in 3D, as a second WebAssembly module that knows nothing about the game.
@@ -57,7 +59,8 @@ The game is written in [Blood](https://github.com/anomalyco/blood), a pre-alpha 
 - `web/game.js`, `web/models.js`: built from `blood/`. Don't edit them.
 - `web/style.css`, `web/fonts/`, `web/art/`: look, bundled fonts and painted pictures. Layout comes first in the style sheet, and what
   things are made of is in the section "worn metal, tins and card".
-- `android/`: a WebView wrapper that ships `web/` as its assets.
+- `android/`: a WebView wrapper that ships `web/` as its assets. A web view can't share files, so the page calls `Phone.share` in
+  `Main.java`, and `RunFile.java` lets the app that was picked read the file.
 
 ## Rules
 

@@ -1,6 +1,6 @@
 {
   "name": "garbagetron",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "private": true,
   "description": "Alchemical rune-fusing deckbuilder prototype",
   "scripts": {

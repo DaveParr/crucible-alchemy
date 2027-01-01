@@ -246,3 +246,88 @@ test "a run that had discovered Improvise carries on without it" {
         assert resume(std.json.encode(s)).r.found == [.Weld]
     }
 }
+
+/// How many lines of a log start with this.
+priv fn lines(log: [str], start: str) -> u64 {
+    let n: u64 = 0
+    for line in log { if line.starts_with(start) { n += 1 } }
+    n
+}
+
+test "the log has every turn: the hands, what was played and fused, and how it went" {
+    provide { garbagetron.Dice.Seeded(5) } {
+        let s = fresh(garbagetron.Settings { foe: 300, hull: 900 }, 0)
+        s.act("fight")
+        let (a, b) = pair(s)
+        s.join_cards(a, b)
+        s.play_card(0)
+        s.act("end")
+        assert lines(s.log, "== Round 1: ") == 1
+        assert lines(s.log, "Turn 1. Enemy: ") == 1
+        assert lines(s.log, "  Drone 1 holds: ") == 2
+        assert lines(s.log, "  Drone 1 fuses ") == 1
+        assert lines(s.log, "  Drone 1 plays ") == 1
+        assert lines(s.log, "  Ends the turn with 1 action left. ") == 1
+        assert lines(s.log, "Turn 2. Enemy: ") == 1
+        // A move that isn't allowed leaves no trace
+        let before = s.log.len()
+        s.play_card(99)
+        assert s.log.len() == before
+        assert s.report(false).contains("Shared during this fight")
+    }
+}
+
+test "the log says how each fight ended, and the last run can still be shared after a new one" {
+    provide { garbagetron.Dice.Seeded(6) } {
+        let s = fresh(garbagetron.Settings { foe: 1 }, 0)
+        for _ in 0..40 {
+            if s.won.is_some() { break }
+            if s.g.is_none() { s.act("fight") } else if s.playable(0) { s.play_card(0) } else { s.act("end") }
+        }
+        assert lines(s.log, "Won in ") == 1
+        assert lines(s.log, "  Salvages ") == 2
+        s.act("next")
+        assert s.report(false).contains("Shared from the hangar")
+        s.r.o.hull = 1
+        s.r.o.foe = 900
+        s.act("fight")
+        for _ in 0..9 { s.act("end") }
+        assert lines(s.log, "Lost in turn ") == 1
+        assert s.html().contains("share:0")
+        s.act("fresh")
+        assert lines(s.log, "Lost in turn ") == 0
+        assert s.report(true).contains("Lost in turn ")
+        // Starting over before launching doesn't replace it
+        s.act("fresh")
+        assert s.report(true).contains("Lost in turn ")
+        s.act("menu")
+        assert s.html().contains("share:1")
+    }
+}
+
+test "a run already going when the log arrived carries on, in the hangar or in a fight" {
+    provide { garbagetron.Dice.Seeded(7) } {
+        let s = fresh(garbagetron.Settings {}, 2)
+        s.log = []
+        let old = resume(std.json.encode(s))
+        assert lines(old.log, "This run began before") == 1
+        assert old.r == s.r
+        s.act("fight")
+        s.log = []
+        let mid = resume(std.json.encode(s))
+        assert mid.g == s.g
+        assert lines(mid.log, "Turn 1. ") == 1
+        // Opening it again doesn't start the log again
+        assert resume(std.json.encode(mid)).log == mid.log
+    }
+}
+
+test "a very long log drops its oldest turns and keeps the newest" {
+    provide { garbagetron.Dice.Seeded(8) } {
+        let s = fresh(garbagetron.Settings {}, 0)
+        for i in 0..9000 { s.note("Line $i") }
+        assert s.log.len() <= MOST_LINES
+        assert s.log[0].starts_with("Earlier turns")
+        assert s.log[s.log.len() - 1] == "Line 8999"
+    }
+}

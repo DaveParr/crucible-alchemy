@@ -52,10 +52,27 @@
       if (e instanceof WebAssembly.RuntimeError && save && event.op !== 'start') open(save);
       throw e;
     }
+    if (r.share) handOver(r.share);
     if (!r.html) return false;
     now = r;
     show(r);
     return true;
+  }
+
+  // Gives the player a run's log as a text file, to send wherever they like. Android's web view can't share or
+  // download by itself, so there the app does it: see Main.java.
+  function handOver(text) {
+    if (window.Phone) return Phone.share(text);
+    const file = new File([text], 'garbagetron-run.txt', { type: 'text/plain' });
+    const download = () => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(file);
+      a.download = file.name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    };
+    if (!matchMedia('(pointer: coarse)').matches || !navigator.canShare?.({ files: [file] })) return download();
+    navigator.share({ files: [file] }).catch(e => e.name === 'AbortError' || download());
   }
 
   // ---------- Showing a screen ----------

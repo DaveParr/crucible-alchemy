@@ -171,6 +171,40 @@ const FILE = 'file://' + path.join(__dirname, '../web/index.html'),
   assert.equal((await state()).g.units[0].plays, 1);
   step('cards can be dragged or tapped to play them');
 
+  // A browser downloads the log, and the Android app is handed it
+  s = await state();
+  assert.equal(s.log.filter(l => / plays /.test(l)).length, 3);
+  await page.evaluate(() => {
+    const old = JSON.parse(localStorage.packlab6);
+    localStorage.fight = JSON.stringify(old.g);
+    old.g = null;
+    localStorage.packlab6 = JSON.stringify(old);
+  });
+  await load();
+  await page.locator('[data-a="menu"]').tap();
+  await shot('menu');
+  const [file] = await Promise.all([page.waitForEvent('download'), page.locator('[data-a="share:0"]').tap()]);
+  assert.equal(file.suggestedFilename(), 'garbagetron-run.txt');
+  const text = require('fs').readFileSync(await file.path(), 'utf8');
+  assert.match(text, /^Garbagetron run log\n[^]*== Round 2: [^]* plays [^]*Shared from the hangar/);
+  const shared = await page.evaluate(() => {
+    let got;
+    window.Phone = { share: t => (got = t) };
+    document.querySelector('[data-a="share:0"]').click();
+    delete window.Phone;
+    return got;
+  });
+  assert.equal(shared, text);
+  await page.evaluate(() => {
+    const old = JSON.parse(localStorage.packlab6);
+    old.g = JSON.parse(localStorage.fight);
+    localStorage.removeItem('fight');
+    old.panel = '';
+    localStorage.packlab6 = JSON.stringify(old);
+  });
+  await load();
+  step('the Share run button hands over the log');
+
   const words = () => page.locator('#app').textContent();
   const before = await words();
   await load();
@@ -238,7 +272,7 @@ const FILE = 'file://' + path.join(__dirname, '../web/index.html'),
   let fights = 0;
   for (let n = 0; n < 250; n++)
     fights += await page.evaluate(() => {
-      const all = [...document.querySelectorAll('#app [data-a]:not(:disabled)')].filter(b => !/^(ask|menu)$/.test(b.dataset.a)),
+      const all = [...document.querySelectorAll('#app [data-a]:not(:disabled)')].filter(b => !/^(ask|menu|share)/.test(b.dataset.a)),
         key = all.filter(b => /^(fight|playc|end|join|next|take|weld|mix|learn)/.test(b.dataset.a)),
         from = key.length && Math.random() < 0.5 ? key : all,
         b = from[Math.floor(Math.random() * from.length)];

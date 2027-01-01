@@ -20,10 +20,10 @@ pub fn mark(m: garbagetron.Mark) -> str { glyph("", lower(garbagetron.bare(m)), 
 
 pub fn symbol(s: garbagetron.Symbol) -> str { glyph("fused", s.name(), symbol_path(s)) }
 
-/// A card's mark. Marks stay out of sight until Improvise is discovered.
-pub fn mark_of(r: garbagetron.Run, c: garbagetron.Card) -> str {
+/// A card's mark, or a fusion's symbol.
+pub fn mark_of(c: garbagetron.Card) -> str {
     if c.fusion is .Some(s) { return symbol(s) }
-    if c.mark is .Some(m) { if r.has(.Improvise) { return mark(m) } }
+    if c.mark is .Some(m) { return mark(m) }
     ""
 }
 
@@ -107,7 +107,7 @@ priv fn Game.tile(s: Game, p: garbagetron.Pack, o: Look) -> str {
     let to = if o.to.len() > 0 { o.to.clone() } else { "pack:${p.id}" }
     let values: Vec<str> = ["${c.v}" for c in p.cards]
     let at = if p.at.is_some() { ", loaded" } else { "" }
-    let label = "${full(p)}, ${garbagetron.bare(p.el)}, ${garbagetron.bare(p.dist)} curve, cards ${std.text.join(values, ", ")}$at"
+    let label = "${full(p)}, ${garbagetron.bare(p.el)}, ${garbagetron.bare(p.dist)} curve, runes ${std.text.join(values, ", ")}$at"
     let numbers = ""
     for i in 0..p.cards.len() {
         let cut = if i < o.burn { "cut" } else { "" }
@@ -126,7 +126,7 @@ priv fn Game.tile(s: Game, p: garbagetron.Pack, o: Look) -> str {
 // ---- What the hangar says ----
 
 priv fn Game.say(s: Game) -> str {
-    if s.moving is .Some(m) { return "Tap the pack to move ${s.card_title(m)} to" }
+    if s.moving is .Some(m) { return "Tap the drive to move ${s.card_title(m)} to" }
     if s.notice.len() > 0 { return s.notice.clone() }
     match s.h.focus {
         .Circle => s.say_circle()
@@ -136,16 +136,16 @@ priv fn Game.say(s: Game) -> str {
     }
 }
 
-const GROUNDED: str = "That would leave you too few cards to fly"
+const GROUNDED: str = "That would leave you too few runes to fly"
 
 priv fn Game.say_circle(s: Game) -> str {
     let .Some(m) = s.mix() else {
-        if s.h.alt.is_some() { return "Now add a pack to burn into it" }
-        if s.h.stg.is_some() { return "Now add the pack to change" }
-        return "Add the pack you want to change"
+        if s.h.alt.is_some() { return "Now add a drive to burn into it" }
+        if s.h.stg.is_some() { return "Now add the drive to change" }
+        return "Add the drive you want to change"
     }
-    if !m.ok { return if m.risk > 0.0 { "If it blew up, you would have too few cards to fly" } else { GROUNDED } }
-    if m.risk > 0.0 { return "${chance(m.risk)} chance to lose both packs" }
+    if !m.ok { return if m.risk > 0.0 { "If it blew up, you would have too few runes to fly" } else { GROUNDED } }
+    if m.risk > 0.0 { return "${chance(m.risk)} chance to lose both drives" }
     if m.b.el == .Earth {
         let (up, down) = garbagetron.earth_odds(m.a.max)
         return "Safe. Maximum is ${m.a.max}: ${chance(up)} to grow, ${chance(down)} to shrink"
@@ -156,37 +156,39 @@ priv fn Game.say_circle(s: Game) -> str {
 priv fn Game.say_bench(s: Game) -> str {
     let n = s.r.drones.len()
     if n >= garbagetron.MAX_DRONES { return "You have every drone you can fly" }
-    let .Some(p) = s.pack(s.h.plug) else {
-        return "${drone_name(n)} takes ${s.r.drone_cost()} packs. Each drone puts more load on the command network"
-    }
-    if s.r.can_burn(p.id, .None, .None) { "${p.name} will be used up" } else { GROUNDED }
+    "${drone_name(n)} needs ${plural(s.r.drone_cost() - s.r.fund, "more Spare Part")}"
 }
 
-priv fn Game.say_core(s: Game) -> str {
-    let d = s.r.drones[s.h.pad].clone()
-    let need = s.r.o.affinity
-    let .Some(p) = s.pack(s.h.cor) else {
-        if d.burned.len() > 0 { return "${d.burned.len()} of $need burned. Add another pack" }
-        return "Burn ${plural(need, "pack")} to set an affinity"
-    }
-    if !s.r.can_burn(p.id, .None, .Some(s.h.pad)) { return GROUNDED }
-    let after = d.burned.clone()
-    after.push(p.el)
-    if after.len() < need { return "That makes ${after.len()} of $need. The most burned element wins" }
-    let el = garbagetron.affinity_from(after) ?? p.el
-    let old = if d.aff is .Some(was) { if was != el { ", replacing ${garbagetron.bare(was)}" } else { "" } } else { "" }
-    "This pack sets it: ${garbagetron.bare(el)}$old"
+priv fn bench_about(r: garbagetron.Run) -> str {
+    if r.drones.len() >= garbagetron.MAX_DRONES { return "The workbench has nothing left to build." }
+    "Every bindrune leaves Spare Parts. Use them in battle to keep it, or win without using them and they end up here."
+}
+
+/// What a drone's core is doing.
+priv fn core_says(r: garbagetron.Run, d: garbagetron.Drone) -> str {
+    let need = r.o.affinity
+    let now = if d.aff is .Some(el) { "${garbagetron.bare(el)} affinity. " } else { "" }
+    if d.leads() is .Some((el, n)) { return "$now${garbagetron.bare(el)} leads by $n. It takes over at $need" }
+    if d.charge.len() > 0 { return "${now}No element leads" }
+    if d.aff.is_some() { "${now}The core is empty" } else { "The core is empty. Fuse runes in battle to charge it" }
+}
+
+priv fn Game.say_core(s: Game) -> str { core_says(s.r, s.r.drones[s.h.pad]) }
+
+priv fn core_about(r: garbagetron.Run) -> str {
+    "Each fusion charges the core of the drone that made it with both runes' elements. Matching runes hit ${r.o.match_bonus}% harder and count double towards flying."
 }
 
 priv fn Game.say_home(s: Game) -> str {
     let pad = s.h.pad
     if s.pack(s.held) is .Some(p) {
-        let spots = if p.at == .Some(pad) { "the circle, workbench, core or shelf" } else { "the drone, circle or workbench" }
-        return "Put ${p.name} where? Tap $spots"
+        let spots = if p.at == .Some(pad) { "the shelf" } else { "the drone" }
+        let circle = if s.r.circle_open() { " or the circle" } else { "" }
+        return "Put ${p.name} where? Tap $spots$circle"
     }
     let have = garbagetron.power(loaded(s.r, pad), s.r.drones[pad].aff)
-    if have < s.r.o.min_cards { return "${drone_name(pad)} needs ${plural(s.r.o.min_cards - have, "more card")} to fly" }
-    "Drag a pack to use it. ${if s.hover { "Right-click or press I" } else { "Hold it" }} to look inside"
+    if have < s.r.o.min_cards { return "${drone_name(pad)} needs ${plural(s.r.o.min_cards - have, "more rune")} to fly" }
+    "Drag a drive to use it. ${if s.hover { "Right-click or press I" } else { "Hold it" }} to look inside"
 }
 
 /// What letting go of a pack over a place would do, said while it is being dragged.
@@ -198,13 +200,12 @@ pub fn Game.tell(s: Game, id: u64, to: Place) -> str {
         .Bay => return "Load into ${drone_name(s.h.pad)}"
         .Circle => {
             if home { return "Hold to go to the circle" }
-            if s.h.alt == .Some(id) { return "Change this pack" }
+            if s.h.alt == .Some(id) { return "Change this drive" }
             if s.pack(s.h.alt) is .Some(alt) { return "Burn $el into ${alt.name}" }
-            return "Change this pack"
+            return "Change this drive"
         }
-        .Bench => return if home { "Hold to go to the workbench" } else { "Plug it in as power" }
-        .Core => return if home { "Drop to load, or hold for affinity" } else { "Burn for affinity" }
         .Pack(other) => if other != id {
+            if !s.r.circle_open() { return SHUT }
             if s.pack(.Some(other)) is .Some(o) { return "Burn $el into ${o.name}" }
         }
         _ => {}
@@ -240,7 +241,7 @@ priv fn Game.circle_html(s: Game) -> str {
         let warn = if took { ", already taken, so repeating it is risky" } else { "" }
         corners.push("<span class='corner ${tag(el)} ${if took { "took" } else { "" }}' style='left:${x}px;top:${y}px' role='img' aria-label='${garbagetron.bare(el)}$warn'>${sym(el)}</span>")
     }
-    let first = "<p class='hintin'>The pack to change goes here</p>"
+    let first = "<p class='hintin'>The drive to change goes here</p>"
     if alt is .Some(p) {
         let burn: u64 = if stg is .Some(b) { if b.el == .Fire { p.burnable() } else { 0 } } else { 0 }
         first = s.tile(p, Look { to: "circle", style: "left:142px;top:129px", burn })
@@ -250,24 +251,19 @@ priv fn Game.circle_html(s: Game) -> str {
         let (x, y) = corner(p.el)
         second = s.tile(p, Look { to: "circle", class: "small", style: "left:${x - 38}px;top:${y - 43}px" })
     }
-    "<div class='circle ${s.fx}' data-drop='circle'>$CIRCLE_TOP$beam</svg>$corners$first$second</div>"
+    "<div class='circle ${s.fx}' ${if s.r.circle_open() { "data-drop='circle'" } else { "" }}>$CIRCLE_TOP$beam</svg>$corners$first$second</div>"
 }
 
 priv fn Game.bench_html(s: Game) -> str {
     let r = s.r.clone()
     let cost = r.drone_cost()
-    let plug = s.pack(s.h.plug)
     let built = std.num.min(9, r.fund * 10 / std.num.max(cost, 1))
     let cells = ""
-    for i in 0..cost {
-        let on = if i < r.fund { "on" } else if i == r.fund && plug.is_some() { "soon" } else { "" }
-        cells.push("<i class='$on'></i>")
-    }
-    let power = if r.drones.len() >= garbagetron.MAX_DRONES { "All built" } else { "${r.fund} of $cost power" }
+    for i in 0..cost { cells.push("<i class='${if i < r.fund { "on" } else { "" }}'></i>") }
+    let power = if r.drones.len() >= garbagetron.MAX_DRONES { "All built" } else { "${r.fund} of $cost parts" }
     let many = if cost > 10 { "many" } else { "" }
-    let wire = if plug.is_some() { "#e3b22c" } else { "#16130f" }
-    let pack = if plug is .Some(p) { s.tile(p, Look { to: "bench", class: "small", style: "left:206px;top:289px" }) } else { "" }
-    "<div class='bench' data-drop='bench'>$BENCH_TOP<path d='M244 276V262Q244 250 230 250H186Q170 250 170 236V186' fill='none' stroke='$wire' stroke-width='7' stroke-linecap='round'/><rect class='lines' x='196' y='276' width='96' height='112' rx='6' fill='none' stroke-width='6'/></svg>${drone_art(.None, "bench", built)}<div class='cells $many' role='img' aria-label='${r.fund} of $cost power'>$cells</div><b class='n power'>$power</b>$pack</div>"
+    let wire = if r.fund > 0 { "#e3b22c" } else { "#16130f" }
+    "<div class='bench'>$BENCH_TOP<path d='M244 276V262Q244 250 230 250H186Q170 250 170 236V186' fill='none' stroke='$wire' stroke-width='7' stroke-linecap='round'/></svg>${drone_art(.None, "bench", built)}<div class='cells $many' role='img' aria-label='${r.fund} of $cost Spare Parts'>$cells</div><b class='n power'>$power</b><span class='parts'>$NUT</span></div>"
 }
 
 priv fn Game.drone_html(s: Game) -> str {
@@ -280,24 +276,25 @@ priv fn Game.drone_html(s: Game) -> str {
     let have = garbagetron.power(all, d.aff)
     let aff = if d.aff is .Some(el) { garbagetron.bare(el) } else { "No affinity" }
     let core = ""
+    let lead = d.leads()
     for i in 0..r.o.affinity {
-        if i < d.burned.len() {
-            core.push("<i class='${tag(d.burned[i])}'>${sym(d.burned[i])}</i>")
-        } else {
-            core.push("<i></i>")
-        }
+        let lit = if lead is .Some((el, n)) { if i < n { "<i class='${tag(el)}'>${sym(el)}</i>" } else { "" } } else { "" }
+        core.push(if lit.len() > 0 { lit } else { "<i></i>" })
     }
-    let slot = if s.pack(s.h.cor) is .Some(p) { s.tile(p, Look { to: "core", class: "small", style: "position:static" }) } else { "" }
     let on = ""
     for p in all { if !s.placed(p.id) { on.push(s.tile(p, Look { pad: true, to: "bay", class: "mini" })) } }
     let fit = if have >= need { "good" } else { "bad" }
     let plays = "<span>Plays ${r.acts(pad)}</span>"
     let next = (pad + 1) % r.drones.len()
     let swap = if r.drones.len() > 1 { "<button class='swap' data-a='pad:$next'>${drone_name(next)}$ARROW</button>" } else { "" }
-    "<div class='padzone' data-drop='bay'></div>${drone_art(d.aff, "pad")}<div class='core' data-drop='core' role='img' aria-label='$name core, ${d.burned.len()} of ${r.o.affinity} packs burned'>$core</div><div class='coreslot'>$slot</div><div class='onpad' data-drop='bay'>$on</div><div class='tag'><b class='n'>$name</b><span>$aff</span><span class='$fit'>$have cards<br>needs $need</span>$plays</div>$swap"
+    "<div class='padzone' data-drop='bay'></div>${drone_art(d.aff, "pad")}<div class='core' role='img' aria-label='$name core. ${core_says(r, d)}'>$core</div><div class='onpad' data-drop='bay'>$on</div><div class='tag'><b class='n'>$name</b><span>$aff</span><span class='$fit'>$have runes<br>needs $need</span>$plays</div>$swap"
 }
 
-const COVERS: str = "<button class='cover left' data-a='focus:1' data-drop='circle'><b class='n'>Change a pack</b></button><button class='cover right' data-a='focus:2' data-drop='bench'><b class='n'>Build a drone</b></button><button class='cover mid' data-a='focus:3' data-drop='core' aria-label='Open the affinity core'></button>"
+/// What can be tapped in the scene. The circle, workbench and core stay out of the way until the first win.
+priv fn Game.covers(s: Game) -> str {
+    if !s.r.circle_open() { return "" }
+    "<button class='cover left' data-a='focus:1' data-drop='circle'><b class='n'>Change a drive</b></button><button class='cover right' data-a='focus:2'><b class='n'>Workbench</b></button><button class='cover mid' data-a='focus:3' data-drop='bay' aria-label='Open the affinity core'></button>"
+}
 
 /// The rounds of this act, the menu button and the next opponent.
 priv fn Game.hud_html(s: Game) -> str {
@@ -340,21 +337,16 @@ priv fn Game.foot_html(s: Game) -> str {
             let etch = if s.r.has(.Etch) { button_if(can_etch, "etch", "Re-etch", "") } else { "" }
             "$home$etch${button_if(ok, "mix", if risky { "Risk it" } else { "Transmute" }, "go wide")}"
         }
-        .Bench => {
-            let ok = if s.h.plug is .Some(id) { s.r.drones.len() < garbagetron.MAX_DRONES && s.r.can_burn(id, .None, .None) } else { false }
-            "$home${button_if(ok, "power", "Power up", "go wide")}"
-        }
-        .Core => {
-            let ok = if s.h.cor is .Some(id) { s.r.can_burn(id, .None, .Some(s.h.pad)) } else { false }
-            "$home${button_if(ok, "attune", "Burn it", "go wide")}"
-        }
+        .Bench | .Core => button("focus:0", "Back to the hangar", "wide")
     }
 }
 
-const EARLIER: str = "<div class='warn old' role='status'><b>This run began in an earlier version.</b> The rules have changed since, so its packs may not match a new run.<div class='row acts'><button class='btn go' data-a='fresh'>Start again</button><button class='btn' data-a='stay'>Keep playing</button></div></div>"
+const EARLIER: str = "<div class='warn old' role='status'><b>This run began in an earlier version.</b> The rules have changed since, so its drives may not match a new run.<div class='row acts'><button class='btn go' data-a='fresh'>Start again</button><button class='btn' data-a='stay'>Keep playing</button></div></div>"
 
 /// The packs on the shelf, by element.
 priv fn Game.rack_html(s: Game) -> str {
+    if s.h.focus == .Bench { return "<p class='soft about'>${bench_about(s.r)}</p>" }
+    if s.h.focus == .Core { return "<p class='soft about'>${core_about(s.r)}</p>" }
     let out = ""
     let all = s.h.focus != .Home || s.moving.is_some()
     for el in garbagetron.ELEMENTS {
@@ -363,7 +355,7 @@ priv fn Game.rack_html(s: Game) -> str {
             if p.el == el && !s.placed(p.id) && (all || p.at.is_none()) { out.push(s.tile(p, Look {})) }
         }
     }
-    if out.len() > 0 { out } else { "<p class='soft'>Every pack is loaded</p>" }
+    if out.len() > 0 { out } else { "<p class='soft'>Every drive is loaded</p>" }
 }
 
 pub fn Game.hangar_html(s: Game) -> str {
@@ -381,17 +373,21 @@ pub fn Game.hangar_html(s: Game) -> str {
         s.menu_panel()
     } else if s.panel == "scout" {
         s.scout_panel()
+    } else if s.topic is .Some(x) {
+        s.topic_panel(x)
+    } else if s.due() is .Some(x) {
+        s.lesson_panel(x)
     } else {
         ""
     }
-    let world = "$HANGAR${s.circle_html()}${s.bench_html()}${s.drone_html()}$COVERS"
+    let world = "$HANGAR${s.circle_html()}${s.bench_html()}${s.drone_html()}${s.covers()}"
     let shelf = "<p class='say ${if danger { "danger" } else { "" }}' role='status'>${s.say()}</p><div class='rack'>${s.rack_html()}</div><div class='foot'>${s.foot_html()}</div>"
     "<div class='hangar' data-focus='$focus'>${s.hud_html()}<div class='stage'><div class='fit'><div class='world'>$world</div></div>$old</div><div class='shelf' data-drop='shelf'>$shelf</div>$over</div>"
 }
 
 // ---- Panels ----
 
-priv fn panel(label: str, title: str, body: str) -> str {
+pub fn panel(label: str, title: str, body: str) -> str {
     "<div class='panel' role='dialog' aria-label='$label'><div class='row head'><h2>$title</h2>${button("close", "Close", "")}</div>$body</div>"
 }
 
@@ -405,7 +401,7 @@ priv fn Game.pack_panel(s: Game, p: garbagetron.Pack) -> str {
         let c = p.cards[i].clone()
         let what: Vec<str> = [b.fx.text(b.v) for b in c.effects()]
         let shift = if s.r.can_move(p, i) { button("move:$i", "Move", "") } else { "" }
-        cards.push("<div class='cd ${tag(p.el)} ${if c.fusion.is_some() { "fusion" } else { "" }}'><span class='top'>${sym(p.el)}${mark_of(s.r, c)}<b class='n'>${c.v}</b></span><b>${c.title()}</b><span>${std.text.join(what, ".<br>")}</span>$shift</div>")
+        cards.push("<div class='cd ${tag(p.el)} ${if c.fusion.is_some() { "fusion" } else { "" }}'><span class='top'>${sym(p.el)}${mark_of(c)}<b class='n'>${c.v}</b></span><b>${c.title()}</b><span>${std.text.join(what, ".<br>")}</span>$shift</div>")
     }
     let acts = ""
     for i in 0..s.r.drones.len() {
@@ -415,14 +411,14 @@ priv fn Game.pack_panel(s: Game, p: garbagetron.Pack) -> str {
             button("load:$i", if many { "Load into ${drone_name(i)}" } else { "Load into drone" }, "go")
         })
     }
-    acts.push(button("send:0", "Change this pack", ""))
-    acts.push(button("send:1", "Burn into another", ""))
-    acts.push(button("send:2", "Use for affinity", ""))
-    if s.r.drones.len() < garbagetron.MAX_DRONES { acts.push(button("send:3", "Use at the workbench", "")) }
+    if s.r.circle_open() {
+        acts.push(button("send:0", "Change this drive", ""))
+        acts.push(button("send:1", "Burn into another", ""))
+    }
     panel(
         full(p),
         full(p),
-        "<p>${plural(p.cards.len(), "card")}. ${shape(p.dist)} ${garbagetron.bare(p.dist)} curve, ${p.min} to ${p.max}.$taken</p>${bars(p, tag(p.el))}<div class='hand'>$cards</div><div class='row acts'>$acts</div>",
+        "<p>${plural(p.cards.len(), "rune")}. ${shape(p.dist)} ${garbagetron.bare(p.dist)} curve, ${p.min} to ${p.max}.$taken</p>${bars(p, tag(p.el))}<div class='hand'>$cards</div><div class='row acts'>$acts</div>",
     )
 }
 
@@ -456,13 +452,13 @@ priv fn Game.scout_panel(s: Game) -> str {
     let body = if r.rare.is_none() {
         foe_card(r, r.hard, false)
     } else {
-        let prize = if r.hidden(.Common).len() > 0 { "a discovery" } else { "2 extra packs" }
+        let prize = if r.hidden(.Common).len() > 0 { "a discovery" } else { "2 extra drives" }
         "<p>Choose your opponent. The polished one is harder, but it carries $prize.</p>${foe_card(r, false, true)}${foe_card(r, true, true)}"
     }
     panel("Next battle", "Round ${r.round}", body)
 }
 
-priv fn recipes() -> str {
+pub fn recipes() -> str {
     let out = ""
     for s in garbagetron.SYMBOLS {
         let (a, b) = s.marks()
@@ -476,7 +472,9 @@ priv fn Game.menu_panel(s: Game) -> str {
     let best = if s.best > 0 { "Best run: ${plural(s.best, "win")}." } else { "No wins yet." }
     let found: Vec<str> = [discovery(d) for d in r.found]
     let finds = if found.len() > 0 { "<h3 class='gap'>Discoveries</h3><div class='finds'>${std.text.join(found, "")}</div>" } else { "" }
-    let fusing = if r.has(.Improvise) { "<h3 class='gap'>Fusion symbols</h3>${recipes()}" } else { "" }
+    let pages = ""
+    for i in 0..LESSONS.len() { if s.seen.contains(LESSONS[i]) { pages.push(button("topic:$i", LESSONS[i].title(), "")) } }
+    let how = if pages.len() > 0 { "<h3 class='gap'>How it works</h3><div class='row acts'>$pages</div>" } else { "" }
     let curves = ""
     for c in garbagetron.CURVES { curves.push("<span>${shape(c)}${garbagetron.bare(c)}</span>") }
     let again = if s.ask {
@@ -490,7 +488,7 @@ priv fn Game.menu_panel(s: Game) -> str {
         let list = ""
         for v in t.values {
             if v == NONE { continue }
-            let text = if t.key == "plays" && v == 0 { "One per pack" } else { "$v" }
+            let text = if t.key == "plays" && v == 0 { "One per drive" } else { "$v" }
             list.push("<option value='$v' ${if v == now { "selected" } else { "" }}>$text</option>")
         }
         options.push("<label>${t.label}<select id='opt-${t.key}' data-o='${t.key}'>$list</select></label>")
@@ -498,7 +496,7 @@ priv fn Game.menu_panel(s: Game) -> str {
     panel(
         "Menu",
         "Round ${r.round}, act ${r.act()}",
-        "<p>$best</p>$finds$fusing<h3 class='gap'>Pack curves</h3><div class='shapes'>$curves</div><p class='small'>Low cards on the left, high on the right. The taller the shape, the more likely those numbers are.</p><h3 class='gap'>Run</h3><div class='row acts'>$again</div><details ${if s.tune { "open" } else { "" }}><summary>Tuning</summary><div class='opts'>$options</div></details>",
+        "<p>$best</p>$finds$how<h3 class='gap'>Fusion symbols</h3>${recipes()}<h3 class='gap'>Drive curves</h3><div class='shapes'>$curves</div><p class='small'>Low runes on the left, high on the right. The taller the shape, the more likely those numbers are.</p><h3 class='gap'>Run</h3><div class='row acts'>$again</div><details ${if s.tune { "open" } else { "" }}><summary>Tuning</summary><div class='opts'>$options</div></details>",
     )
 }
 
@@ -511,17 +509,17 @@ struct Tuning { key: str, label: str, values: [u64; 5] }
 const NONE: u64 = 9999
 
 const TUNING: [Tuning; 14] = [
-    Tuning { key: "drone", label: "Packs for the first new drone", values: [3, 5, 7, 10, 12] },
-    Tuning { key: "network", label: "Extra packs for each one after", values: [0, 5, 10, 15, 20] },
-    Tuning { key: "affinity", label: "Packs to set affinity", values: [1, 2, 3, 4, NONE] },
-    Tuning { key: "reward", label: "Packs per win", values: [1, 2, 3, 4, NONE] },
+    Tuning { key: "drone", label: "Spare Parts for the first new drone", values: [2, 3, 5, 7, 10] },
+    Tuning { key: "network", label: "Extra parts for each one after", values: [0, 1, 3, 5, 10] },
+    Tuning { key: "affinity", label: "Lead to set affinity", values: [2, 3, 4, 6, NONE] },
+    Tuning { key: "reward", label: "Drives per win", values: [1, 2, 3, 4, NONE] },
     Tuning { key: "match", label: "Affinity bonus %", values: [25, 50, 75, 100, NONE] },
-    Tuning { key: "plays", label: "Cards played per drone", values: [0, 1, 2, 3, 4] },
-    Tuning { key: "hand", label: "Cards drawn per drone", values: [3, 4, 5, 6, NONE] },
+    Tuning { key: "plays", label: "Runes played per drone", values: [0, 1, 2, 3, 4] },
+    Tuning { key: "hand", label: "Runes drawn per drone", values: [3, 4, 5, 6, NONE] },
     Tuning { key: "boss", label: "Rounds per act", values: [2, 3, 4, 5, 6] },
     Tuning { key: "improvise", label: "Fusions per turn", values: [1, 2, 3, NONE, NONE] },
     Tuning { key: "risk", label: "Risk per repeat burn %", values: [0, 10, 15, 25, 35] },
-    Tuning { key: "minCards", label: "Cards a drone needs", values: [5, 8, 10, 12, 15] },
+    Tuning { key: "minCards", label: "Runes a drone needs", values: [5, 8, 10, 12, 15] },
     Tuning { key: "polished", label: "Polished enemies per act", values: [0, 1, 2, 3, NONE] },
     Tuning { key: "hull", label: "Your hull", values: [30, 45, 60, NONE, NONE] },
     Tuning { key: "foe", label: "Enemy strength %", values: [70, 85, 100, 115, 130] },

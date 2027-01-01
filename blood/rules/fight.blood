@@ -58,12 +58,15 @@ pub struct Unit {
     draw: Vec<Card> = []
 }
 
-/// A fusion made in this fight, and the two cards it used.
+/// A fusion made in this fight, the drone that made it, and the two cards it used.
 @derive(Eq, Show, std.Json)
 pub struct Fusion {
     card: Card = Card {}
     src: Vec<str> = []
+    di: u64 = 0
     solid: bool = false
+    /// Kept by Field weld, which leaves its Spare Parts over.
+    welded: bool = false
 }
 
 /// How a fight ended. Empty while it goes on.
@@ -151,11 +154,9 @@ pub fn Run.start_fight(r: Run) -> Fight needs { Dice } {
         shuffle(mut draw)
         units.push(Unit { di, aff: r.drones[di].aff, acts: r.acts(di), draw })
     }
-    let o = r.o.clone()
-    if !r.has(.Improvise) { o.improvise = 0 }
     let g = Fight {
         fi: f.fi
-        o: move o
+        o: r.o.clone()
         jig: r.has(.Jig)
         units
         foe: Foe { n: f.n.clone(), boss: f.boss, hard: f.hard, hp: f.hp, max: f.hp, m: f.m.clone() }
@@ -333,8 +334,8 @@ pub fn fuse(a: Card, b: Card) -> Card {
     Card { v: a.v + b.v, fx: a.fx, el: a.el, pid: a.pid, bits, fusion: fuses(a, b) }
 }
 
-/// Merges two cards for one action and plays both effects. Shuffles in a Spare Parts card.
-pub fn Fight.improvise(mut g: Fight, unit: u64, i: u64, j: u64) -> bool needs { Dice } {
+/// Merges two cards for one action. The fusion waits in the hand until it is played, and a Spare Parts card joins the deck.
+pub fn Fight.improvise(mut g: Fight, unit: u64, i: u64, j: u64) -> bool {
     if !g.can_act(unit) || g.improvised >= g.o.improvise { return false }
     let n = g.units[unit].hand.len()
     if i == j || i >= n || j >= n { return false }
@@ -343,12 +344,13 @@ pub fn Fight.improvise(mut g: Fight, unit: u64, i: u64, j: u64) -> bool needs { 
     if fuses(a, b).is_none() { return false }
     let c = fuse(a, b)
     c.key = .Some(g.fusions.len())
-    g.fusions.push(Fusion { card: c.clone(), src: [a.src.clone(), b.src.clone()] })
+    g.fusions.push(Fusion { card: c.clone(), src: [a.src.clone(), b.src.clone()], di: g.units[unit].di })
     let _ = take_at(mut g.units[unit].hand, std.num.max(i, j))
     let _ = take_at(mut g.units[unit].hand, std.num.min(i, j))
     g.units[unit].plays -= 1
     g.improvised += 1
-    g.resolve(unit, move c)
+    g.log = "${c.title()} is ready. Use it now, or save it for later."
+    g.units[unit].hand.push(move c)
     g.units[unit].disc.push(Card { spare: true })
     true
 }
@@ -380,7 +382,7 @@ pub fn Fight.reinforce(mut g: Fight, unit: u64, i: u64) -> bool {
     }
     let _ = take_at(mut g.units[unit].hand, spare)
     g.units[unit].plays -= 1
-    g.log = "$name is reinforced. You keep it after the battle."
+    g.log = "$name is yours to keep."
     true
 }
 
@@ -451,8 +453,8 @@ pub fn Fight.end_turn(mut g: Fight) needs { Dice } {
     let name = g.foe.n.clone()
     let log: Vec<str> = []
     for u in mut g.units {
-        let hand = std.mem.take(mut u.hand)
-        u.disc.append_move(move hand)
+        // Fusions wait until they are used
+        for c in std.mem.take(mut u.hand) { if c.bits.len() > 0 { u.hand.push(c.clone()) } else { u.disc.push(c.clone()) } }
     }
     g.foe.sh = 0
     if g.foe.cor > 0 {

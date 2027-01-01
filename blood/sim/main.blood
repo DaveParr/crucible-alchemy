@@ -15,9 +15,9 @@ priv fn mean(sum: u64, n: u64) -> str {
 
 priv fn percent(part: u64, n: u64) -> str { "${(part * 200 + n) / (2 * n)}%" }
 
-const HEADINGS: [str; 11] = ["wins", "win 1", "boss 1", "after it", "win 8", "win 12", "turns", "fused", "kept", "blew up", "drone 2"]
+const HEADINGS: [str; 12] = ["wins", "win 1", "boss 1", "after it", "win 8", "win 12", "turns", "fused", "kept", "blew up", "drone 2", "aff"]
 
-/// Usage: sim [runs [setting=value ...]] [seed=N] [plan=N] [nofuse] [nopolish]
+/// Usage: sim [runs [setting=value ...]] [seed=N] [plan=N] [nofuse] [nokeep] [nopolish]
 /// Settings have the names they have in a saved game, such as drone=6 foe=120 hand=4.
 pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio } {
     let runs: u64 = 200
@@ -28,6 +28,8 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio } {
     for arg in std.os.args() {
         if arg == "nofuse" {
             how.fusing = false
+        } else if arg == "nokeep" {
+            how.keeping = false
         } else if arg == "nopolish" {
             how.polished = false
         } else if arg.starts_with("seed=") {
@@ -61,7 +63,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio } {
         let cells = [
             mean(t.wins, runs), percent(t.one, runs), percent(t.boss, runs), mean(t.more, t.boss),
             percent(t.eight, runs), percent(t.twelve, runs), mean(t.turns, t.fights), mean(t.fused, t.fights),
-            mean(t.kept, runs), mean(t.lost, runs), percent(t.second, runs),
+            mean(t.kept, runs), mean(t.lost, runs), percent(t.second, runs), percent(t.attuned, runs),
         ]
         let padded: Vec<str> = [pad(c, 9) for c in cells]
         say("${left(PLANS[plan], 28)}${std.text.join(padded, "")}")

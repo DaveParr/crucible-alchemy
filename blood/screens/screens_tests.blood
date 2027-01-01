@@ -20,7 +20,7 @@ priv fn check(s: Game) {
         assert p.cards.len() > 0
         if p.at is .Some(d) { assert d < s.r.drones.len() }
     }
-    for id in [s.h.alt, s.h.stg, s.h.plug, s.h.cor, s.sel, s.held] { if id is .Some(x) { assert ids.contains(x) } }
+    for id in [s.h.alt, s.h.stg, s.sel, s.held] { if id is .Some(x) { assert ids.contains(x) } }
     assert s.h.pad < s.r.drones.len()
     assert s.r.drones.len() <= garbagetron.MAX_DRONES
     if s.g.is_none() {
@@ -101,6 +101,8 @@ test "nonsense for a save starts a new run" {
 test "the back button closes one thing at a time" {
     provide { garbagetron.Dice.Seeded(1) } {
         let s = fresh(garbagetron.Settings {}, 0)
+        s.r.round = 2
+        s.learn(.Circle)
         assert !s.back()
         s.act("focus:1")
         s.act("menu")
@@ -123,6 +125,7 @@ test "a drone draws 4 cards and shows one action for each pack it carries" {
         s.act("fight")
         assert s.html().split("data-c=").len() == 5
         assert s.html().contains("Drone 1, 3 actions left")
+        s.act("skip")
         assert s.html().contains("Drone 1 has 3 actions a turn")
     }
 }
@@ -153,4 +156,93 @@ test "numbers are written the way the style sheet needs them" {
     assert fixed(0.0, 1) == "0.0"
     assert fixed(2.05, 3) == "2.050"
     assert share(1.0, 3.0) == "33.333%"
+}
+
+/// The first two cards of the shown hand that can be fused.
+priv fn pair(s: Game) -> (u64, u64) {
+    let .Some(g) = s.g else { return (0, 0) }
+    for i in 0..g.units[0].hand.len() {
+        let others = s.mates(i)
+        if others.len() > 0 { return (i, others[0]) }
+    }
+    (0, 0)
+}
+
+test "the tutorial deals runes that fuse, and follows the bindrune until it is used" (seed: u64) {
+    provide { garbagetron.Dice.Seeded(seed) } {
+        let s = fresh(garbagetron.Settings { foe: 300, hull: 900 }, 0)
+        s.act("fight")
+        assert s.html().contains("Tutorial, 1 of 3")
+        let (a, b) = pair(s)
+        assert a != b
+        s.join_cards(a, b)
+        assert s.html().contains("Tutorial, 2 of 3")
+        // The bindrune is still there next turn
+        s.act("end")
+        assert s.html().contains("Tutorial, 2 of 3")
+        s.play_card(0)
+        assert s.html().contains("Tutorial, 3 of 3")
+        s.act("skip")
+        assert !s.html().contains("Tutorial")
+        assert s.seen == [.Fuse]
+        // It doesn't come back in the next run, unless asked for
+        s.act("fresh")
+        s.act("fight")
+        assert s.coach == 0
+        s.g = .None
+        s.act("again")
+        s.act("fight")
+        assert s.coach == 1
+    }
+}
+
+test "the circle is explained after the first win, and the explanation stays in the menu" {
+    provide { garbagetron.Dice.Seeded(2) } {
+        let s = fresh(garbagetron.Settings {}, 0)
+        assert s.due().is_none()
+        assert !s.html().contains("Change a drive")
+        s.drop(0, .Circle)
+        assert s.notice == SHUT
+        assert s.h.focus == .Home
+        s.r.round = 2
+        assert s.due() == .Some(.Circle)
+        assert s.html().contains("The alchemy circle")
+        s.act("learn:1")
+        assert s.due().is_none()
+        s.act("menu")
+        assert s.html().contains("topic:1")
+        s.act("topic:1")
+        assert s.html().contains("Push your luck")
+        assert s.back()
+        assert s.html().contains("Change a drive")
+    }
+}
+
+test "affinity and the workbench are explained in round 3, or when the player looks" {
+    provide { garbagetron.Dice.Seeded(3) } {
+        let s = fresh(garbagetron.Settings {}, 0)
+        s.r.round = 2
+        s.learn(.Circle)
+        s.r.fund = 1
+        s.r.drones[0].charge = [.Fire]
+        assert s.due().is_none()
+        s.act("focus:2")
+        assert s.due() == .Some(.Bench)
+        s.learn(.Bench)
+        s.act("focus:0")
+        s.r.round = 3
+        assert s.due() == .Some(.Core)
+        s.learn(.Core)
+        assert s.due().is_none()
+        s.r.found.push(.Weld)
+        assert s.due() == .Some(.Weld)
+    }
+}
+
+test "a run that had discovered Improvise carries on without it" {
+    provide { garbagetron.Dice.Seeded(4) } {
+        let s = fresh(garbagetron.Settings {}, 0)
+        s.r.found = [.Improvise, .Weld]
+        assert resume(std.json.encode(s)).r.found == [.Weld]
+    }
 }

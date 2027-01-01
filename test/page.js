@@ -79,6 +79,21 @@ const FILE = 'file://' + path.join(__dirname, '../web/index.html'),
   assert.ok((await filled('pad')) > 5000 && (await filled('bench')) > 500);
   step('the hangar shows a drone, and the plan of the next one');
 
+  // The circle opens in round 2, and is explained once
+  assert.equal(await page.locator('.cover').count(), 0);
+  await page.evaluate(() => {
+    const old = JSON.parse(localStorage.packlab6);
+    old.r.round = 2;
+    localStorage.packlab6 = JSON.stringify(old);
+  });
+  await load();
+  assert.match(await page.locator('.lesson').textContent(), /alchemy circle/);
+  await shot('lesson');
+  await page.locator('[data-a="learn:1"]').tap();
+  assert.equal(await page.locator('.lesson').count(), 0);
+  step('the circle is explained when it opens');
+
+  await page.waitForTimeout(300);
   await drag('.onpad [data-p]', '.cover.left', async () => {
     await page.waitForTimeout(450);
     assert.equal(await page.locator('.hangar').getAttribute('data-focus'), 'circle');
@@ -106,6 +121,44 @@ const FILE = 'file://' + path.join(__dirname, '../web/index.html'),
 
   await page.locator('[data-a="fight"]').tap();
   assert.equal((await state()).g.units[0].hand.length, 4);
+  await page.waitForTimeout(500);
+  await shot('tutorial-1');
+  const glowing = await page.evaluate(() => [...document.querySelectorAll('.cd.could')].map(c => +c.dataset.c));
+  const mate = await page.evaluate(async i => {
+    const card = document.querySelector(`[data-c="${i}"]`);
+    card.click();
+    const other = +document.querySelector('.cd.could').dataset.c;
+    onBack();
+    return other;
+  }, glowing[0]);
+  await page.waitForTimeout(300);
+  await drag(`[data-c="${glowing[0]}"]`, `[data-c="${mate}"]`, async () => {
+    assert.match(await say(), /^Let go to fuse/);
+    await shot('fusing');
+  });
+  s = await state();
+  assert.deepEqual([s.coach, s.g.units[0].plays, s.g.units[0].hand.length], [2, 2, 3]);
+  await shot('tutorial-2');
+  await page.evaluate(() => document.querySelector('[data-a="end"]').click());
+  s = await state();
+  const kept = s.g.units[0].hand.findIndex(c => c.bits);
+  assert.ok(kept >= 0 && s.g.units[0].hand.length === 5);
+  await page.waitForTimeout(500);
+  await shot('waiting');
+  await drag(`[data-c="${kept}"]`, '.foerow');
+  assert.equal((await state()).coach, 3);
+  await shot('tutorial-3');
+  await page.evaluate(() => document.querySelector('[data-a="skip"]').click());
+  assert.equal(await page.locator('.coach').count(), 0);
+  step('the tutorial: fuse by dragging, keep it a turn, then use it');
+
+  await page.evaluate(() => {
+    const old = JSON.parse(localStorage.packlab6);
+    old.g = null;
+    localStorage.packlab6 = JSON.stringify(old);
+  });
+  await load();
+  await page.locator('[data-a="fight"]').tap();
   await page.waitForTimeout(500);
   await drag('[data-c="1"]', '.foerow', async () => assert.match(await say(), /^Let go to play it/));
   assert.equal((await state()).g.units[0].plays, 2);
@@ -148,7 +201,8 @@ const FILE = 'file://' + path.join(__dirname, '../web/index.html'),
   await page.evaluate(() => {
     const old = JSON.parse(localStorage.packlab6),
       packs = old.r.packs.slice(0, 3);
-    old.r.drones = ['fire', 'air', 'water', 'earth'].map(aff => ({ aff, burned: [] }));
+    old.r.drones = ['fire', 'air', 'water', 'earth'].map(aff => ({ aff, charge: [] }));
+    old.seen = ['fuse', 'drone'];
     old.r.packs = [0, 1, 2, 3].flatMap(at => packs.map((p, i) => ({ ...p, id: at * 3 + i, at })));
     localStorage.packlab6 = JSON.stringify(old);
   });
@@ -185,7 +239,7 @@ const FILE = 'file://' + path.join(__dirname, '../web/index.html'),
   for (let n = 0; n < 250; n++)
     fights += await page.evaluate(() => {
       const all = [...document.querySelectorAll('#app [data-a]:not(:disabled)')].filter(b => !/^(ask|menu)$/.test(b.dataset.a)),
-        key = all.filter(b => /^(fight|playc|end|join|next|take|weld|mix)/.test(b.dataset.a)),
+        key = all.filter(b => /^(fight|playc|end|join|next|take|weld|mix|learn)/.test(b.dataset.a)),
         from = key.length && Math.random() < 0.5 ? key : all,
         b = from[Math.floor(Math.random() * from.length)];
       b.click();

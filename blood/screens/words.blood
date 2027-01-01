@@ -23,7 +23,7 @@ pub fn past(el: garbagetron.Element) -> str {
 /// What burning a pack of this element does to another pack.
 pub fn does(el: garbagetron.Element) -> str {
     match el {
-        .Fire => "burns away its 2 lowest cards"
+        .Fire => "burns away its 2 lowest runes"
         .Air => "rerolls its values on a different curve"
         .Water => "rerolls its effects"
         .Earth => "regenerates its range"

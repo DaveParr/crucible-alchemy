@@ -9,17 +9,12 @@ priv fn plain(el: Element, values: [i64]) -> Pack {
 
 priv fn values(p: Pack) -> Vec<i64> { [c.v for c in p.cards] }
 
-/// A new run with more packs on the shelf.
+/// A run in its second round, when the circle is open, with more packs on the shelf.
 priv fn rich(more: u64) -> Run needs { Dice } {
     let r = new_run(Settings {})
     for _ in 0..more { let _ = r.gain_pack(.None, .None) }
+    r.round = 2
     r
-}
-
-/// The first pack that isn't loaded.
-priv fn spare(r: Run) -> u64 {
-    for p in r.packs { if p.at.is_none() { return p.id } }
-    9999
 }
 
 test "fire burns the two lowest cards" {
@@ -79,10 +74,10 @@ test "earth helps low packs, hurts high ones, and never climbs past 13" {
 
 test "fire is refused where it would also thin a pack the run needs" {
     provide { Dice.Seeded(4) } {
-        let r = new_run(Settings {})
+        let r = rich(0)
         r.packs[0].el = .Fire
-        assert r.can_burn(0, .None, .None)
-        assert !r.can_burn(0, .Some(1), .None)
+        assert r.can_burn(0, .None)
+        assert !r.can_burn(0, .Some(1))
     }
 }
 
@@ -103,53 +98,13 @@ test "a drone needs 10 cards, and matching cards count double" {
     }
 }
 
-test "changing affinity is refused if it would ground the run" {
+test "the circle stays shut until the first win" {
     provide { Dice.Seeded(6) } {
-        let r = new_run(Settings {})
-        r.packs.truncate(2)
-        r.packs[0].el = .Fire
-        r.packs[1].el = .Air
-        r.drones[0] = Drone { aff: .Some(.Fire), burned: [.Air, .Air] }
-        assert r.can_burn(1, .None, .None)
-        assert !r.burn_on_drone(1, 0)
-    }
-}
-
-test "affinity is the most burned element, or the last if all differ" {
-    assert affinity_from([.Fire, .Air, .Fire]) == .Some(.Fire)
-    assert affinity_from([.Fire, .Air, .Water]) == .Some(.Water)
-}
-
-test "affinity takes 3 packs and can be changed by burning 3 more" {
-    provide { Dice.Seeded(7) } {
-        let r = rich(6)
-        let after: Vec<Option<Element>> = []
-        for el in [Element.Fire, .Fire, .Fire, .Air, .Air, .Air] {
-            let id = spare(r)
-            let at = r.find(id) ?? 0
-            r.packs[at].el = el
-            assert r.burn_on_drone(id, 0)
-            after.push(r.drones[0].aff)
-        }
-        assert after == [.None, .None, .Some(.Fire), .Some(.Fire), .Some(.Fire), .Some(.Air)]
-    }
-}
-
-test "new drones cost 5, 10, then 15 packs" {
-    provide { Dice.Seeded(8) } {
-        let r = rich(40)
-        let drones: u64 = 1
-        for cost in [5u64, 10, 15] {
-            assert r.drone_cost() == cost
-            for _ in 0..cost {
-                assert r.drones.len() == drones
-                assert r.burn_for_drone(spare(r))
-            }
-            drones += 1
-            assert r.drones.len() == drones
-        }
-        assert r.packs.len() == 13
-        assert !r.burn_for_drone(spare(r))
+        let r = rich(3)
+        r.round = 1
+        assert r.burn_on_pack(4, 0) == .Refused
+        r.round = 2
+        assert r.burn_on_pack(4, 0) == .Done
     }
 }
 
@@ -185,11 +140,11 @@ test "a repeat that holds is noted on the pack" {
 
 test "a risky burn is refused if losing both packs would ground the run" {
     provide { Dice.Seeded(10) } {
-        let r = new_run(Settings {})
+        let r = rich(0)
         r.packs[1].el = .Earth
-        assert r.can_burn(1, .Some(0), .None)
+        assert r.can_burn(1, .Some(0))
         r.packs[0].done = [.Earth]
-        assert !r.can_burn(1, .Some(0), .None)
+        assert !r.can_burn(1, .Some(0))
     }
 }
 

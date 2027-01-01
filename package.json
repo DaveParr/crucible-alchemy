@@ -1,8 +1,8 @@
 {
   "name": "garbagetron",
-  "version": "0.16.0",
+  "version": "0.17.0",
   "private": true,
-  "description": "Alchemical pack-combining deckbuilder prototype",
+  "description": "Alchemical rune-fusing deckbuilder prototype",
   "scripts": {
     "test": "cd blood && blood test",
     "test:page": "node test/page.js",

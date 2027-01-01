@@ -41,6 +41,7 @@ test "numbers stay in range on every curve" (seed: u64) {
 test "the first burn of an element is safe, and a failed repeat loses both packs" {
     provide { Dice.Always(0.1) } {
         let r = new_run(Settings {})
+        r.round = 2
         for _ in 0..3 { let _ = r.gain_pack(.Some(.Air), .None) }
         let target = r.packs[0].id
         assert r.burn_on_pack(3, target) == .Done
@@ -54,8 +55,11 @@ test "the first burn of an element is safe, and a failed repeat loses both packs
 test "a burn that would ground the run is refused" {
     provide { Dice.Seeded(3) } {
         let r = new_run(Settings {})
-        assert r.burn_for_drone(0)
-        assert !r.burn_for_drone(1)
+        let _ = r.gain_pack(.None, .None)
+        r.round = 2
+        assert r.burn_on_pack(3, 0) == .Done
+        r.packs.truncate(2)
+        assert r.burn_on_pack(1, 0) == .Refused
     }
 }
 

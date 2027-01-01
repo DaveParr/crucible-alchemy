@@ -52,7 +52,7 @@ pub fn Effect.text(fx: Effect, v: i64) -> str {
         .Overload => "Deal ${2 * v} damage, lose 3 hull"
         .Corrode => "Add ${h + 1} corrosion"
         .Jam => "Next enemy attack is ${v + 2} weaker"
-        .Expose => "Your next damage card deals ${v + 3} more"
+        .Expose => "Your next damage rune deals ${v + 3} more"
         .Repair => "Restore ${v + 1} hull"
         .Siphon => "Deal ${h + 1} damage, restore $h hull"
         .Recycle => "Gain ${h + 1} shield, draw 2"
@@ -186,19 +186,18 @@ pub fn pack_names(el: Element) -> [str; 3] {
 
 @derive(Copy, Eq, Show, std.Json)
 @std.Json(rename_all: "camelCase")
-pub enum Tier { Gate, Boss, Common }
+pub enum Tier { Boss, Common }
 
-/// Found during a run and gone when it ends.
+/// Found during a run and gone when it ends. Fusing was one until 0.17, so Improvise is only here for old saves.
 @derive(Copy, Eq, Show, std.Json)
 @std.Json(rename_all: "camelCase")
 pub enum Discovery { Improvise, Weld, Jig, Etch, Transplant }
 
-pub const DISCOVERIES: [Discovery; 5] = [.Improvise, .Weld, .Jig, .Etch, .Transplant]
+pub const DISCOVERIES: [Discovery; 4] = [.Weld, .Jig, .Etch, .Transplant]
 
 pub fn Discovery.tier(d: Discovery) -> Tier {
     match d {
-        .Improvise => .Gate
-        .Weld => .Boss
+        .Improvise | .Weld => .Boss
         .Jig | .Etch | .Transplant => .Common
     }
 }
@@ -215,17 +214,17 @@ pub fn Discovery.name(d: Discovery) -> str {
 
 pub fn Discovery.text(d: Discovery) -> str {
     match d {
-        .Improvise => "Fuse two cards in battle when their marks make a symbol."
-        .Weld => "After each win, reinforce one fusion for free."
-        .Jig => "Once per battle, redraw a hand that holds a fusion and Spare Parts."
-        .Etch => "Burn a pack to reroll the marks on another pack."
-        .Transplant => "Move reinforced fusions between packs, between battles."
+        .Improvise => "Fuse two runes in battle when their marks make a symbol."
+        .Weld => "After each win, keep one bindrune for free."
+        .Jig => "Once per battle, redraw a hand that holds a bindrune and Spare Parts."
+        .Etch => "Burn a drive to reroll the marks on another drive."
+        .Transplant => "Move kept bindrunes between drives, between battles."
     }
 }
 
 /// Raise this whenever a rule changes how a run starts or plays. Runs begun under a lower number offer
 /// a fresh start.
-pub const RULES: u64 = 11
+pub const RULES: u64 = 12
 pub const MAX_DRONES: u64 = 4
 /// Earth rolls a new maximum in this span: good for low packs, a gamble for high ones, never endless.
 pub const EARTH_MIN: i64 = 6
@@ -240,12 +239,12 @@ pub struct Settings {
     start: u64 = 3
     /// Packs per win.
     reward: u64 = 2
-    /// Packs burned to set a drone's affinity.
+    /// How far ahead an element must be in a drone's core to become its affinity.
     affinity: u64 = 3
-    /// Packs burned to build the first extra drone.
+    /// Spare Parts that build the first extra drone.
     drone: u64 = 5
-    /// Packs added to that for every one built after it.
-    network: u64 = 5
+    /// Parts added to that for every one built after it.
+    network: u64 = 3
     /// Cards each drone draws per turn.
     hand: u64 = 4
     /// Cards each drone plays per turn. 0 means one for each pack loaded in it.
@@ -260,7 +259,7 @@ pub struct Settings {
     min_cards: u64 = 10
     /// Polished opponents on offer per act, from act 2.
     polished: u64 = 1
-    /// A boss every this many rounds. The first one guards Improvise.
+    /// A boss every this many rounds.
     boss: u64 = 4
     /// Fusions per turn, across all drones.
     improvise: u64 = 1

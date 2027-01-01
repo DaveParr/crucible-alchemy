@@ -3,11 +3,31 @@ namespace garbagetron
 @derive(Eq, Show, std.Json)
 pub struct Drone {
     aff: Option<Element> = .None
-    /// Packs burned towards its next affinity.
-    burned: Vec<Element> = []
+    /// The elements of the cards it has fused since its affinity was last set.
+    charge: Vec<Element> = []
 }
 
-/// A run: endless rounds of prepare, then fight. Packs are the only currency.
+/// The element that leads in a drone's core, and by how many. None while two are level.
+pub fn Drone.leads(d: Drone) -> Option<(Element, u64)> {
+    let first: u64 = 0
+    let second: u64 = 0
+    let best: Option<Element> = .None
+    for el in ELEMENTS {
+        let n: u64 = 0
+        for x in d.charge { if x == el { n += 1 } }
+        if n > first {
+            second = first
+            first = n
+            best = .Some(el)
+        } else if n > second {
+            second = n
+        }
+    }
+    let el = best ?? return .None
+    if first == second { .None } else { .Some((el, first - second)) }
+}
+
+/// A run: endless rounds of prepare, then fight.
 @derive(Eq, Show, std.Json)
 @std.Json(rename_all: "camelCase")
 pub struct Run {
@@ -16,7 +36,7 @@ pub struct Run {
     round: u64 = 1
     packs: Vec<Pack> = []
     drones: Vec<Drone> = []
-    /// Packs paid towards the next drone.
+    /// Spare Parts on the workbench, towards the next drone.
     fund: u64 = 0
     found: Vec<Discovery> = []
     /// Symbols made so far.
@@ -76,20 +96,8 @@ pub fn Run.can_fly(r: Run) -> bool {
     false
 }
 
-/// The element burned most often wins. If every pack was different, the last one decides.
-pub fn affinity_from(burned: [Element]) -> Option<Element> {
-    let best: Option<Element> = .None
-    let top: u64 = 0
-    for el in burned {
-        let n: u64 = 0
-        for x in burned { if x == el { n += 1 } }
-        if n >= top {
-            top = n
-            best = .Some(el)
-        }
-    }
-    best
-}
+/// The alchemy circle opens after the first win, so that a run starts with fusing alone.
+pub fn Run.circle_open(r: Run) -> bool { r.round > 1 }
 
 /// The chance that burning a pack on another destroys both. The first burn of each element is safe.
 /// Repeats cost 15%, then 30%, 45% and so on, counting every repeat that pack has already taken.
@@ -104,19 +112,14 @@ pub fn Run.risk_of(r: Run, id: u64, target: u64) -> f64 {
 }
 
 /// A burn must leave enough cards to fly at least one drone, so a run can't get stuck.
-/// target: the pack being changed, if any. drone: the one whose affinity is being set, if any.
-pub fn Run.can_burn(r: Run, id: u64, target: Option<u64>, drone: Option<u64>) -> bool {
+/// target: the pack being changed, if its cards could be lost.
+pub fn Run.can_burn(r: Run, id: u64, target: Option<u64>) -> bool {
+    if !r.circle_open() { return false }
     let .Some(i) = r.find(id) else { return false }
     let el = r.packs[i].el
     // A risky burn can cost both packs, so the run must survive that too
     let risky = if target is .Some(t) { r.risk_of(id, t) > 0.0 } else { false }
-    for d in 0..r.drones.len() {
-        let aff = r.drones[d].aff
-        if drone == .Some(d) && r.drones[d].burned.len() + 1 >= r.o.affinity {
-            let after = r.drones[d].burned.clone()
-            after.push(el)
-            aff = affinity_from(after)
-        }
+    for d in r.drones {
         let left: u64 = 0
         for p in r.packs {
             if p.id == id { continue }
@@ -125,7 +128,7 @@ pub fn Run.can_burn(r: Run, id: u64, target: Option<u64>, drone: Option<u64>) ->
                 if risky { continue }
                 if el == .Fire { n -= p.burnable() }
             }
-            left += worth(n, p.el, aff)
+            left += worth(n, p.el, d.aff)
         }
         if left >= r.o.min_cards { return true }
     }
@@ -207,7 +210,7 @@ pub enum Burn { Refused, Done, Lost }
 
 /// Burns one pack on another. Lost means that both were destroyed.
 pub fn Run.burn_on_pack(mut r: Run, id: u64, target: u64) -> Burn needs { Dice } {
-    if id == target || r.find(target).is_none() || !r.can_burn(id, .Some(target), .None) { return .Refused }
+    if id == target || r.find(target).is_none() || !r.can_burn(id, .Some(target)) { return .Refused }
     let risk = r.risk_of(id, target)
     let .Some(el) = r.spend(id) else { return .Refused }
     if Dice.unit() < risk {
@@ -220,7 +223,7 @@ pub fn Run.burn_on_pack(mut r: Run, id: u64, target: u64) -> Burn needs { Dice }
 
 /// Re-etch: burns a pack to reroll another pack's marks. Fused cards keep their symbol.
 pub fn Run.burn_for_marks(mut r: Run, id: u64, target: u64) -> bool needs { Dice } {
-    if !r.has(.Etch) || id == target || r.find(target).is_none() || !r.can_burn(id, .None, .None) { return false }
+    if !r.has(.Etch) || id == target || r.find(target).is_none() || !r.can_burn(id, .None) { return false }
     let _ = r.spend(id)
     let .Some(t) = r.find(target) else { return false }
     for i in 0..r.packs[t].cards.len() {
@@ -265,32 +268,33 @@ pub fn Run.discover(mut r: Run, d: Discovery) -> bool needs { Dice } {
     true
 }
 
-pub fn Run.burn_on_drone(mut r: Run, id: u64, drone: u64) -> bool {
-    if drone >= r.drones.len() || !r.can_burn(id, .None, .Some(drone)) { return false }
-    let .Some(el) = r.spend(id) else { return false }
-    r.drones[drone].burned.push(el)
-    if r.drones[drone].burned.len() >= r.o.affinity {
-        r.drones[drone].aff = affinity_from(r.drones[drone].burned)
-        r.drones[drone].burned = []
+/// Every fusion charges its drone's core with the elements of both cards. An element far enough ahead becomes the
+/// drone's affinity, and the core starts again. Returns the drones this changed.
+priv fn Run.charge_cores(mut r: Run, fusions: [Fusion]) -> Vec<u64> {
+    let changed: Vec<u64> = []
+    for f in fusions {
+        if f.di >= r.drones.len() { continue }
+        for b in f.card.bits { if b.el is .Some(el) { r.drones[f.di].charge.push(el) } }
+        let (el, lead) = r.drones[f.di].leads() ?? continue
+        if lead < r.o.affinity { continue }
+        if r.drones[f.di].aff != .Some(el) && !changed.contains(f.di) { changed.push(f.di) }
+        r.drones[f.di].aff = .Some(el)
+        r.drones[f.di].charge = []
     }
-    true
+    changed
 }
 
 pub fn Run.drone_cost(r: Run) -> u64 { r.o.drone + r.o.network * (r.drones.len() - 1) }
 
-pub fn Run.burn_for_drone(mut r: Run, id: u64) -> bool {
-    if r.drones.len() >= MAX_DRONES || !r.can_burn(id, .None, .None) { return false }
-    let _ = r.spend(id)
-    r.fund += 1
-    r.finish_drones()
-    true
-}
-
-pub fn Run.finish_drones(mut r: Run) {
+/// Builds every drone there are parts for, and returns them.
+pub fn Run.finish_drones(mut r: Run) -> Vec<u64> {
+    let built: Vec<u64> = []
     while r.drones.len() < MAX_DRONES && r.fund >= r.drone_cost() {
         r.fund -= r.drone_cost()
+        built.push(r.drones.len())
         r.drones.push(Drone {})
     }
+    built
 }
 
 @derive(Eq, Show, std.Json)
@@ -304,14 +308,22 @@ pub struct Winnings {
     prize: Option<Discovery> = .None
     extra: u64 = 0
     kept: Vec<Kept> = []
-    /// Cards gone with fusions that weren't reinforced.
+    /// Cards gone with fusions that weren't reinforced, or given back after the first fight.
     lost: u64 = 0
+    back: u64 = 0
+    /// Spare Parts left over, which went to the workbench, and drones they finished.
+    parts: u64 = 0
+    built: Vec<u64> = []
+    /// Drones whose affinity was set or changed.
+    attuned: Vec<u64> = []
 }
 
-/// After a win, cards used to improvise are gone for good. Reinforced fusions take their place.
+/// After a win, cards used to improvise are gone for good, and reinforced fusions take their place. In the first
+/// round, fusions that weren't reinforced come apart again instead: both cards return, and no parts are left over.
 priv fn Run.settle_fusions(mut r: Run, fusions: [Fusion], mut w: Winnings) {
     let gone: Set<str> = Set.new()
-    for f in fusions { for s in f.src { let _ = gone.insert(s.clone()) } }
+    let first = r.round == 1
+    for f in fusions { if f.solid || !first { for s in f.src { let _ = gone.insert(s.clone()) } } }
     for p in 0..r.packs.len() {
         let id = r.packs[p].id
         let stay: Vec<Card> = []
@@ -321,6 +333,11 @@ priv fn Run.settle_fusions(mut r: Run, fusions: [Fusion], mut w: Winnings) {
         r.packs[p].cards = move stay
     }
     for f in fusions {
+        if !f.solid && first {
+            w.back += 2
+            continue
+        }
+        if !f.solid || f.welded { w.parts += 1 }
         if !f.solid {
             w.lost += 2
             continue
@@ -341,15 +358,16 @@ priv fn Run.settle_fusions(mut r: Run, fusions: [Fusion], mut w: Winnings) {
 pub fn Run.win_round(mut r: Run, fusions: [Fusion]) -> Winnings needs { Dice } {
     let w = Winnings {}
     r.settle_fusions(fusions, mut w)
+    w.attuned = r.charge_cores(fusions)
+    r.fund += w.parts
+    w.built = r.finish_drones()
     for f in fusions {
         if f.card.fusion is .Some(s) { if !r.symbols.contains(s) { r.symbols.push(s) } }
     }
     // Bosses and polished opponents carry discoveries
     let boss = r.is_boss()
     if boss {
-        let next = r.hidden(.Gate)
-        for d in r.hidden(.Boss) { next.push(d) }
-        w.prize = next.get_cloned(0)
+        w.prize = r.hidden(.Boss).get_cloned(0)
     }
     let earned: u64 = if r.hard || (boss && w.prize.is_none()) { 1 } else { 0 }
     if w.prize is .Some(d) { r.found.push(d) }

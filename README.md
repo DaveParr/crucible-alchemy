@@ -1,6 +1,6 @@
 # Garbagetron
 
-An alchemical pack-combining deckbuilder prototype, written in [Blood](https://github.com/anomalyco/blood).
+An alchemical rune-fusing deckbuilder prototype, written in [Blood](https://github.com/anomalyco/blood).
 
 - **Play in a browser:** open `web/index.html`
 - **Send it to someone:** `dist/garbagetron.html` is the whole game in one file

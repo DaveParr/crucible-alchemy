@@ -1,0 +1,120 @@
+namespace garbagetron.screens
+
+/// Something the game explains once, when it first comes up. After that it stays in the menu.
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase")
+pub enum Lesson { Fuse, Circle, Core, Bench, Drone, Polished, Weld, Jig, Etch, Transplant }
+
+/// In the order they usually come up. Buttons name a lesson by its place here.
+pub const LESSONS: [Lesson; 10] = [.Fuse, .Circle, .Core, .Bench, .Drone, .Weld, .Polished, .Jig, .Etch, .Transplant]
+
+pub fn Lesson.title(x: Lesson) -> str {
+    match x {
+        .Fuse => "Fusing runes"
+        .Circle => "The alchemy circle"
+        .Core => "Affinity"
+        .Bench => "The workbench"
+        .Drone => "More drones"
+        .Polished => "Polished opponents"
+        .Weld => "Field weld"
+        .Jig => "The jig"
+        .Etch => "Re-etch"
+        .Transplant => "Transplant"
+    }
+}
+
+priv fn element_line(el: garbagetron.Element, text: str) -> str {
+    "<li class='${tag(el)}'>${sym(el)}<span><b>${garbagetron.bare(el)}</b> $text</span></li>"
+}
+
+priv fn Lesson.body(x: Lesson, r: garbagetron.Run) -> str {
+    let need = r.o.min_cards
+    match x {
+        .Fuse => "<p>Every rune has a mark. Two marks that make a symbol can be fused into a <b>bindrune</b>, once a turn, for one action.</p>${recipes()}<p>The bindrune waits in your hand, even between turns. Playing it takes another action and does both effects.</p><p><b>Order matters.</b> The rune you drag goes first, then the one you drop it on. If you tap instead, the first one you tap goes first. The name shows the order. Plate then Ram hits harder than Ram then Plate, because Ram adds the shield you have by then.</p><p>Fusing also shuffles <b>Spare Parts</b> into that drone's deck. When you draw them, drop them on a bindrune to keep it for good. If you don't keep it, the bindrune and both its runes are gone after the battle. Only the first battle of a run gives them back.</p>"
+        .Circle => {
+            let lines = "${element_line(.Fire, "burns away its 2 lowest runes.")}${element_line(.Air, "rolls its numbers again on a different curve.")}${element_line(.Water, "rolls its effects again.")}${element_line(.Earth, "rolls its highest number again, from ${garbagetron.EARTH_MIN} to ${garbagetron.EARTH_MAX}, and scales the rest to match. Good for weak drives, a gamble for strong ones.")}"
+            "<p>Burn one drive to change another. Put the drive you want to change in the middle, then add the one to burn. The burned drive's element decides what happens:</p><ul class='lines-list'>$lines</ul><p><b>Push your luck.</b> The first burn of each element on a drive is safe. Repeating one can destroy both drives: ${r.o.risk}% the first time, and ${r.o.risk}% more each time after.</p><p>Nothing burns until you press Transmute.</p>"
+        }
+        .Core => "<p>Fusing charges a drone's core with the elements of both runes. When one element gets ${r.o.affinity} ahead of the others, it becomes the drone's <b>affinity</b>.</p><p>Runes of that element then hit ${r.o.match_bonus}% harder on that drone, and count double towards the $need it needs to fly. There is no bonus against an opponent of the same element.</p><p>To steer it, fuse runes of the element you want. Tap the drone to see its core.</p>"
+        .Bench => "<p>Win with <b>Spare Parts</b> left over and they go to the workbench. When it has enough, it builds another drone by itself.</p><p>So every bindrune is a choice: use its parts to keep it, or let it go and put them towards a drone.</p><p>The next drone takes ${r.drone_cost()} parts, and each one after that takes ${r.o.network} more.</p>"
+        .Drone => "<p>Each drone has its own drives, its own hand and its own actions. It needs $need runes to fly, and plays one rune a turn for each drive loaded in it.</p><p>In the hangar, swipe or tap the drone's name to bring the other one forward, then load it. In battle, tap a drone to see its hand. You can fuse once a turn between them all.</p>"
+        .Polished => "<p>Some rounds have two opponents to choose from. The polished one is 20% stronger, but it carries a choice of two discoveries.</p><p>Tap the opponent at the top of the hangar to choose.</p>"
+        .Weld => "<p>After each win you can keep one bindrune for free, even without using Spare Parts on it. Its parts still go to the workbench.</p>"
+        .Jig => "<p>Once per battle, if a drone has made a bindrune that isn't kept yet, press <b>Jig</b> to swap its hand for one that holds the bindrune and Spare Parts. Then put them together to keep it.</p>"
+        .Etch => "<p>The circle has a second button. <b>Re-etch</b> burns a drive to roll the marks on another one again, so that its runes fuse with different partners.</p>"
+        .Transplant => "<p>Kept bindrunes can move. Open a drive that holds one, press <b>Move</b>, then tap the drive it should go to.</p>"
+    }
+}
+
+/// The next thing to explain in the hangar, if something new has come up. Affinity and the workbench wait for
+/// round 3, so that they don't arrive together with the circle, unless the player goes to look.
+pub fn Game.due(s: Game) -> Option<Lesson> {
+    if s.g.is_some() || s.held.is_some() || s.moving.is_some() { return .None }
+    let r = s.r.clone()
+    for x in LESSONS {
+        if s.seen.contains(x) { continue }
+        let now = match x {
+            .Fuse => false
+            .Circle => r.circle_open() && (s.h.focus == .Home || s.h.focus == .Circle)
+            .Core => s.h.focus == .Core || (s.h.focus == .Home && r.round > 2 && charged(r))
+            .Bench => s.h.focus == .Bench || (s.h.focus == .Home && r.round > 2 && r.fund > 0)
+            .Drone => s.h.focus == .Home && r.drones.len() > 1
+            .Polished => s.h.focus == .Home && r.rare.is_some()
+            .Weld => s.h.focus == .Home && r.has(.Weld)
+            .Jig => s.h.focus == .Home && r.has(.Jig)
+            .Etch => s.h.focus == .Home && r.has(.Etch)
+            .Transplant => s.h.focus == .Home && r.has(.Transplant)
+        }
+        if now { return .Some(x) }
+    }
+    .None
+}
+
+priv fn charged(r: garbagetron.Run) -> bool {
+    for d in r.drones { if d.charge.len() > 0 || d.aff.is_some() { return true } }
+    false
+}
+
+pub fn Game.learn(mut s: Game, x: Lesson) {
+    if !s.seen.contains(x) { s.seen.push(x) }
+    if x == .Fuse { s.coach = 0 }
+}
+
+priv fn place_of(x: Lesson) -> u64 {
+    for i in 0..LESSONS.len() { if LESSONS[i] == x { return i } }
+    0
+}
+
+/// An explanation that has just come up.
+pub fn Game.lesson_panel(s: Game, x: Lesson) -> str {
+    "<div class='panel lesson' role='dialog' aria-label='${x.title()}'><p class='soft'>New</p><h2>${x.title()}</h2>${x.body(s.r)}<div class='row acts'>${button("learn:${place_of(x)}", "Got it", "go")}</div><p class='small soft'>You can read this again in the menu.</p></div>"
+}
+
+/// The same explanation, reopened from the menu.
+pub fn Game.topic_panel(s: Game, x: Lesson) -> str {
+    let again = if x == .Fuse { "<div class='row acts'>${button("again", "Run the tutorial in my next battle", "")}</div>" } else { "" }
+    panel(x.title(), x.title(), "<div class='lesson'>${x.body(s.r)}$again</div>")
+}
+
+/// The fusing tutorial, which sits in the scene and never blocks a move.
+pub fn Game.coach_html(s: Game, g: garbagetron.Fight, u: garbagetron.Unit) -> str {
+    if s.coach == 0 { return "" }
+    let (title, text, done) = match s.coach {
+        1 => ("Fuse two runes", s.coach_fuse(g, u), false)
+        2 => ("Use it when it counts", "Your bindrune waits in your hand, even between turns. Look at the enemy's next move, then drag the bindrune up when it helps most.", false)
+        _ => ("Keep it for good", "Fusing added Spare Parts to your deck. When you draw them, drop them on a bindrune to keep it. ${if s.r.round == 1 { "Otherwise it's lost after the battle with both runes, except in this first one." } else { "Otherwise it's lost after the battle, with both runes." }}", true)
+    }
+    "<div class='coach' role='note'><b class='n'>$title <i>Tutorial, ${s.coach} of 3</i></b>${button("skip", if done { "Got it" } else { "Skip" }, if done { "go" } else { "" })}<p>$text</p></div>"
+}
+
+priv fn Game.coach_fuse(s: Game, g: garbagetron.Fight, u: garbagetron.Unit) -> str {
+    for i in 0..u.hand.len() {
+        for j in i + 1..u.hand.len() {
+            if joins(g, u, i, j).is_none() { continue }
+            let made = garbagetron.fuses(u.hand[i], u.hand[j]) ?? continue
+            return "Some marks make a symbol together. ${mark_of(u.hand[i])} and ${mark_of(u.hand[j])} make ${symbol(made)} ${made.name()}. Drag one glowing rune onto another. The one you drag goes first."
+        }
+    }
+    if u.plays == 0 { return "Fusing takes an action, and this drone has none left. End the turn to get more." }
+    "No marks in this hand go together. End the turn to draw again."
+}

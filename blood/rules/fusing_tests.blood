@@ -8,6 +8,7 @@ priv fn marked(mark: Mark, src: str, pid: u64) -> Card {
 priv fn battle(move hand: Vec<Card>, found: [Discovery]) -> (Run, Fight) needs { Dice } {
     let r = new_run(Settings {})
     for d in found { r.found.push(d) }
+    r.round = 2
     let g = r.start_fight()
     g.fi = 1
     g.foe.hp = 999
@@ -36,16 +37,46 @@ test "only the five real symbols can be made, from two different marks" {
     assert fusion_of(.Dart, .Circle) == .Some(.Iron)
 }
 
-test "improvising plays both cards for one action, once per turn, and adds Spare Parts" {
+test "a fusion waits in the hand, and playing it does both effects for one action" {
     provide { Dice.Seeded(1) } {
         let hand: Vec<Card> = [marked(.Circle, "0:0", 0), marked(.Dart, "0:1", 0), marked(.Circle, "0:2", 0), marked(.Bar, "0:3", 0)]
-        let (_, g) = battle(hand, [.Improvise])
+        let (_, g) = battle(hand, [])
         assert !g.improvise(0, 0, 2)
         assert g.improvise(0, 0, 1)
+        assert g.foe.hp == 999
+        assert g.units[0].plays == 2
+        assert g.units[0].disc[0].spare
+        assert g.units[0].hand.len() == 3
+        // Once per turn
+        assert !g.improvise(0, 0, 1)
+        // The other cards are used up when the turn ends
+        g.end_turn()
+        assert g.units[0].hand[0].title() == "Iron Twin Blast"
+        assert g.foe.hp == 999
+        assert g.play(0, 0)
         assert g.foe.hp == 999 - 12
         assert g.units[0].plays == 2
-        assert g.units[0].disc[1].spare
-        assert !g.improvise(0, 0, 1)
+    }
+}
+
+/// The damage done by fusing these two effects, the first dragged onto the second, and playing the result.
+priv fn fused_damage(first: Effect, second: Effect) -> i64 needs { Dice } {
+    let a = marked(.Circle, "0:0", 0)
+    let b = marked(.Dart, "0:1", 0)
+    a.fx = .Some(first)
+    b.fx = .Some(second)
+    let (_, g) = battle([a, b], [])
+    assert g.improvise(0, 0, 1)
+    assert g.play(0, 0)
+    999 - g.foe.hp
+}
+
+test "the first card fused goes first, which matters for Ram and Expose" {
+    provide { Dice.Seeded(1) } {
+        assert fused_damage(.Plate, .Ram) == 9
+        assert fused_damage(.Ram, .Plate) == 2
+        assert fused_damage(.Expose, .Blast) == 13
+        assert fused_damage(.Blast, .Expose) == 6
     }
 }
 
@@ -56,25 +87,27 @@ test "a fusion cannot be fused again" {
 
 test "fusions left alone cost both cards, and reinforced ones are kept" {
     provide { Dice.Seeded(2) } {
-        let (r, g) = battle([marked(.Circle, "0:0", 0), marked(.Dart, "1:0", 1)], [.Improvise])
+        let (r, g) = battle([marked(.Circle, "0:0", 0), marked(.Dart, "1:0", 1)], [])
         assert g.improvise(0, 0, 1)
         let lost = r.clone()
         let w = lost.win_round(g.fusions)
         assert w.kept.len() == 0
         assert w.lost == 2
+        assert w.parts == 1
+        assert lost.fund == 1
         assert [p.cards.len() for p in lost.packs[0..3]] == [4, 4, 5]
 
         // The hand needs Spare Parts as well as the fusion
-        let used = std.mem.take(mut g.units[0].disc)
-        g.units[0].hand = [used[0].clone()]
+        let parts = std.mem.take(mut g.units[0].disc)
         assert !g.reinforce(0, 0)
-        g.units[0].hand.push(used[1].clone())
+        g.units[0].hand.push(parts[0].clone())
         assert g.reinforce(0, 0)
         assert g.units[0].plays == 1
         assert g.units[0].hand.len() == 1
         let won = r.win_round(g.fusions)
         assert won.kept == [Kept { fusion: .Iron, name: "Iron Twin Blast" }]
         assert won.lost == 0
+        assert won.parts == 0
         let kept: Vec<Card> = [c.clone() for c in r.packs[0].cards if c.fusion.is_some()]
         assert kept.len() == 1
         assert kept[0].v == 8
@@ -88,20 +121,93 @@ test "a run can go on after a win, even if every card was fused away" {
         let r = new_run(Settings {})
         let all: Vec<Fusion> = []
         for p in 0..3 { for i in 0..5 { all.push(Fusion { src: ["$p:$i"] }) } }
+        r.round = 2
         let _ = r.win_round(all)
         assert card_count(r.packs) >= 10
     }
 }
 
-test "improvise is locked until the first boss is beaten" {
+test "after the first fight, fusions come apart and give their cards back" {
     provide { Dice.Seeded(4) } {
         let (r, g) = battle([marked(.Circle, "0:0", 0), marked(.Dart, "0:1", 0)], [])
-        assert !g.improvise(0, 0, 1)
+        r.round = 1
+        assert g.improvise(0, 0, 1)
+        let w = r.win_round(g.fusions)
+        assert w.back == 2
+        assert w.lost == 0
+        assert r.fund == 0
+        assert r.packs[0].cards.len() == 5
+        // The core is charged all the same
+        assert r.drones[0].charge.len() == 2
+    }
+}
+
+test "the first boss carries Field weld" {
+    provide { Dice.Seeded(4) } {
+        let r = new_run(Settings {})
         for _ in 0..3 { assert win(mut r).prize.is_none() }
-        assert win(mut r).prize == .Some(.Improvise)
+        assert win(mut r).prize == .Some(.Weld)
         for _ in 0..4 { let _ = win(mut r) }
-        assert r.found == [.Improvise, .Weld]
-        assert new_run(Settings {}).found.len() == 0
+        assert r.found == [.Weld]
+    }
+}
+
+/// A fusion of two cards with these elements, made by this drone.
+priv fn fused(a: Element, b: Element, di: u64) -> Fusion {
+    Fusion { card: Card { fusion: .Some(.Iron), bits: [Bit { el: .Some(a) }, Bit { el: .Some(b) }] }, di }
+}
+
+test "an element that gets 3 ahead in a drone's core becomes its affinity" {
+    provide { Dice.Seeded(5) } {
+        let r = new_run(Settings {})
+        r.round = 2
+        let _ = r.win_round([fused(.Fire, .Fire, 0), fused(.Air, .Water, 0)])
+        assert r.drones[0].aff.is_none()
+        assert r.drones[0].leads() == .Some((.Fire, 1))
+        let w = r.win_round([fused(.Fire, .Fire, 0)])
+        assert w.attuned == [0]
+        assert r.drones[0].aff == .Some(.Fire)
+        assert r.drones[0].charge.len() == 0
+        // It takes another lead of 3 to change it
+        let _ = r.win_round([fused(.Earth, .Earth, 0)])
+        assert r.drones[0].aff == .Some(.Fire)
+        let _ = r.win_round([fused(.Earth, .Earth, 0)])
+        assert r.drones[0].aff == .Some(.Earth)
+    }
+}
+
+test "two elements level in the core have no leader" {
+    assert Drone { charge: [.Fire, .Air] }.leads().is_none()
+    assert Drone {}.leads().is_none()
+}
+
+test "Spare Parts build drones, for 5, 8, then 11" {
+    provide { Dice.Seeded(6) } {
+        let r = new_run(Settings {})
+        r.round = 2
+        for n in 1u64..4 {
+            let cost = r.drone_cost()
+            assert cost == 2 + 3 * n
+            r.fund = cost - 1
+            let w = r.win_round([fused(.Fire, .Air, 0)])
+            assert w.built == [n]
+            assert r.fund == 0
+        }
+        assert r.drones.len() == MAX_DRONES
+        r.fund = 99
+        assert r.finish_drones().len() == 0
+    }
+}
+
+test "Field weld leaves its Spare Parts for the workbench" {
+    provide { Dice.Seeded(7) } {
+        let (r, g) = battle([marked(.Circle, "0:0", 0), marked(.Dart, "0:1", 0)], [])
+        assert g.improvise(0, 0, 1)
+        g.fusions[0].solid = true
+        g.fusions[0].welded = true
+        let w = r.win_round(g.fusions)
+        assert w.kept.len() == 1
+        assert w.parts == 1
     }
 }
 
@@ -165,7 +271,7 @@ test "a win gives 2 packs" {
 test "jig redraws a fusion and Spare Parts once per battle" {
     provide { Dice.Seeded(8) } {
         let r = new_run(Settings { hand: 4 })
-        r.found = [.Improvise, .Jig]
+        r.found = [.Jig]
         let g = r.start_fight()
         let f = fuse(marked(.Circle, "0:0", 0), marked(.Dart, "0:1", 0))
         g.units[0].disc.push(move f)

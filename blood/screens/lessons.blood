@@ -30,7 +30,7 @@ priv fn element_line(el: garbagetron.Element, text: str) -> str {
 priv fn Lesson.body(x: Lesson, r: garbagetron.Run) -> str {
     let need = r.o.min_cards
     match x {
-        .Fuse => "<p>Every rune has a mark. Two marks that make a symbol can be fused into a <b>bindrune</b>, once a turn, for one action.</p>${recipes()}<p>The bindrune waits in your hand, even between turns. Playing it takes another action and does both effects, in the order you fused them.</p><p>Fusing also shuffles <b>Spare Parts</b> into that drone's deck. When you draw them, drop them on a bindrune to keep it for good. If you don't keep it, the bindrune and both its runes are gone after the battle. Only the first battle of a run gives them back.</p>"
+        .Fuse => "<p>Every rune has a mark. Two marks that make a symbol can be fused into a <b>bindrune</b>, once a turn, for one action.</p>${recipes()}<p>The bindrune waits in your hand, even between turns. Playing it takes another action and does both effects.</p><p><b>Order matters.</b> The rune you drag goes first, then the one you drop it on. If you tap instead, the first one you tap goes first. The name shows the order. Plate then Ram hits harder than Ram then Plate, because Ram adds the shield you have by then.</p><p>Fusing also shuffles <b>Spare Parts</b> into that drone's deck. When you draw them, drop them on a bindrune to keep it for good. If you don't keep it, the bindrune and both its runes are gone after the battle. Only the first battle of a run gives them back.</p>"
         .Circle => {
             let lines = "${element_line(.Fire, "burns away its 2 lowest runes.")}${element_line(.Air, "rolls its numbers again on a different curve.")}${element_line(.Water, "rolls its effects again.")}${element_line(.Earth, "rolls its highest number again, from ${garbagetron.EARTH_MIN} to ${garbagetron.EARTH_MAX}, and scales the rest to match. Good for weak drives, a gamble for strong ones.")}"
             "<p>Burn one drive to change another. Put the drive you want to change in the middle, then add the one to burn. The burned drive's element decides what happens:</p><ul class='lines-list'>$lines</ul><p><b>Push your luck.</b> The first burn of each element on a drive is safe. Repeating one can destroy both drives: ${r.o.risk}% the first time, and ${r.o.risk}% more each time after.</p><p>Nothing burns until you press Transmute.</p>"
@@ -112,7 +112,7 @@ priv fn Game.coach_fuse(s: Game, g: garbagetron.Fight, u: garbagetron.Unit) -> s
         for j in i + 1..u.hand.len() {
             if joins(g, u, i, j).is_none() { continue }
             let made = garbagetron.fuses(u.hand[i], u.hand[j]) ?? continue
-            return "Some marks make a symbol together. ${mark_of(u.hand[i])} and ${mark_of(u.hand[j])} make ${symbol(made)} ${made.name()}. Drag one glowing rune onto another."
+            return "Some marks make a symbol together. ${mark_of(u.hand[i])} and ${mark_of(u.hand[j])} make ${symbol(made)} ${made.name()}. Drag one glowing rune onto another. The one you drag goes first."
         }
     }
     if u.plays == 0 { return "Fusing takes an action, and this drone has none left. End the turn to get more." }

@@ -19,6 +19,7 @@ overwritten by later ones and could not be recovered. Its changes are in the nex
 - A tutorial in your first battle teaches fusing. Each other mechanic is explained when it first comes up, and the menu keeps every
   explanation under "How it works".
 - Fusions are easier to read in the hand.
+- The tutorial and "How it works" say which rune goes first in a bindrune, and why it matters.
 - Why it works this way: [decision 4](docs/adr/0004-improvise-first.md).
 
 ## 0.16.0 - 2026-12-31

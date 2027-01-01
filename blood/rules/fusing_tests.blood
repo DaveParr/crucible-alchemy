@@ -59,6 +59,27 @@ test "a fusion waits in the hand, and playing it does both effects for one actio
     }
 }
 
+/// The damage done by fusing these two effects, the first dragged onto the second, and playing the result.
+priv fn fused_damage(first: Effect, second: Effect) -> i64 needs { Dice } {
+    let a = marked(.Circle, "0:0", 0)
+    let b = marked(.Dart, "0:1", 0)
+    a.fx = .Some(first)
+    b.fx = .Some(second)
+    let (_, g) = battle([a, b], [])
+    assert g.improvise(0, 0, 1)
+    assert g.play(0, 0)
+    999 - g.foe.hp
+}
+
+test "the first card fused goes first, which matters for Ram and Expose" {
+    provide { Dice.Seeded(1) } {
+        assert fused_damage(.Plate, .Ram) == 9
+        assert fused_damage(.Ram, .Plate) == 2
+        assert fused_damage(.Expose, .Blast) == 13
+        assert fused_damage(.Blast, .Expose) == 6
+    }
+}
+
 test "a fusion cannot be fused again" {
     let f = fuse(marked(.Circle, "0:0", 0), marked(.Dart, "0:1", 0))
     assert fuses(f, marked(.Circle, "0:2", 0)).is_none()

@@ -106,6 +106,9 @@ Every card carries one of five marks: circle, crescent, cross, dart, bar. Marks 
 A fusion is named after its symbol and both effects, in the order they happen: Copper Pierce Ram. Two of the same effect
 make a Twin: Iron Twin Blast.
 
+The card you drag, or tap first, goes first. The first effect finishes before the second starts, so Plate then Ram counts the new
+shield, and Expose then a damage card uses the bonus at once. The other way round, neither does.
+
 - **Improvise**, from round 1, once per turn: for one action, merge two cards in one drone's hand whose marks make a symbol. The
   fusion waits in the hand, between turns too, until it is played for another action. Then both effects happen, and it joins that
   drone's deck for the battle. Improvising also adds a Spare Parts card, which can't be played.

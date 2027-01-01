@@ -6,6 +6,21 @@ history was reconstructed on 2026-12-29 from that chat and the files that surviv
 **Code kept** means the linked commit holds the files for that version. **Notes only** means the code for that version was
 overwritten by later ones and could not be recovered. Its changes are in the next version whose code was kept.
 
+## 0.17.0 - 2027-01-01
+
+- Fusing comes first. You can fuse from round 1, instead of after the first boss.
+- A fusion no longer plays at once. It waits in your hand, between turns too, until you spend another action on it.
+- Affinity grows from fusing. Each fusion charges the drone's core with the elements of both cards, and an element 3 ahead of the others
+  becomes the affinity. It no longer costs packs.
+- New drones are built from Spare Parts left over after a win: 5 for the first, then 8, then 11. They no longer cost packs.
+- After the first battle of a run, fusions you didn't keep come apart and give their cards back.
+- The alchemy circle opens after the first win. Field weld moves up to the first boss.
+- New names on screen: packs are drives, cards are runes and fusions are bindrunes.
+- A tutorial in your first battle teaches fusing. Each other mechanic is explained when it first comes up, and the menu keeps every
+  explanation under "How it works".
+- Fusions are easier to read in the hand.
+- Why it works this way: [decision 4](docs/adr/0004-improvise-first.md).
+
 ## 0.16.0 - 2026-12-31
 
 - The three factions have ships in 3D, in the same worn style as the drones: Cinder Choir's foundry with a rank of organ pipes,
